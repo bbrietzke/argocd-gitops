@@ -1,6 +1,6 @@
 # OpenCost: what the cluster would cost
 
-[OpenCost](https://github.com/opencost/opencost) (chart 2.5.35, app 1.121.5) allocates cluster cost to namespaces, pods and nodes. It reads usage from kube-prometheus-stack's Prometheus and **exports its own cost metrics back to Prometheus**, which a Grafana dashboard displays.
+[OpenCost](https://github.com/opencost/opencost) (chart 2.5.35, app 1.121.5, pinned in `apps/opencost.yaml`) allocates cluster cost to namespaces, pods and nodes. It reads usage from kube-prometheus-stack's Prometheus and **exports its own cost metrics back to Prometheus**, which a Grafana dashboard displays.
 
 | Where | What |
 | --- | --- |
@@ -8,11 +8,14 @@
 | Grafana → **OpenCost / Cost centers (olympians)** | Chargeback: cost per `cost-center` label (pod/PVC label, else namespace label, else `unallocated`), idle shown separately, and a cost-center × namespace table. See `cost-centers/README.md` |
 | https://opencost.faultycloud.xyz | OpenCost's own UI and API (`/model/allocation/compute?window=1d&aggregate=namespace`). LAN only, no login |
 
-| Task | Command (from `opencost/`) |
+Deployed by **Argo CD** (`apps/opencost.yaml`) since 2026-12-01; before that, by the `opencost/` Makefile in [kube-olympians](https://github.com/bbrietzke/kube-olympians). Needs `monitoring` (kube-olympians) for Prometheus and Grafana.
+
+| Task | How |
 | --- | --- |
-| Install / upgrade | `make helm` (runs `prerequisites`: namespace and dashboard ConfigMap). Needs `monitoring/` first |
-| Regenerate the dashboards | edit `hack/gen-dashboard.py`, run `python3 hack/gen-dashboard.py` (writes both ConfigMaps), then `make prerequisites` |
-| Remove | `make uninstall-helm` |
+| Change prices or chart settings | Edit `helm/values.yaml` and commit. Argo CD applies it, but **OpenCost only reads new prices after a restart**: `kubectl -n opencost rollout restart deployment/opencost` |
+| Upgrade the chart | Change `targetRevision` in `apps/opencost.yaml` and commit |
+| Regenerate the dashboards | Edit `hack/gen-dashboard.py`, run `python3 components/opencost/hack/gen-dashboard.py` (writes both ConfigMaps in `base/`), commit |
+| Remove | Delete `apps/opencost.yaml` and commit. Argo CD prunes everything |
 
 ## Prices: cloud-equivalent
 `helm/values.yaml` → `customPricing.costModel` holds **AWS EC2 `us-east-1`** prices (since 2026-12-01; before that, OpenCost's GCP `us-central1` defaults). The figures answer **"what would these workloads cost on AWS"**, not the home bill.
@@ -34,7 +37,7 @@
 
 **Spot pricing for Karpenter.** OpenCost charges `spotCPU`/`spotRAM` for nodes that carry the label in `spotLabel` with the value in `spotLabelValue` (custom provider, `Features()` in `customprovider.go`). Here that's `karpenter.sh/nodepool=burst`, so Karpenter's burst nodes are priced as spot and everything else as on-demand. The NodePool itself stays `on-demand`, so provisioning doesn't change. Only one label and value is possible. If a second NodePool should also be spot, set a shared label in both NodePools' `template.metadata.labels` and use that as `spotLabel`.
 
-**Don't use the chart's example `costModel`** (CPU 1.25, RAM 0.50, storage 0.25). OpenCost's docs say it gives "substantially higher" costs: about 40× CPU and 4,500× storage. To price the real home cost, replace these four numbers with your hardware amortisation plus electricity per vCPU, GiB and GiB of storage, then run `make helm` **and** `kubectl -n opencost rollout restart deployment/opencost`. OpenCost doesn't reload the pricing ConfigMap on its own; until it restarts, it keeps exporting the old prices.
+**Don't use the chart's example `costModel`** (CPU 1.25, RAM 0.50, storage 0.25). OpenCost's docs say it gives "substantially higher" costs: about 40× CPU and 4,500× storage. To price the real home cost, replace these four numbers with your hardware amortisation plus electricity per vCPU, GiB and GiB of storage, then commit **and** run `kubectl -n opencost rollout restart deployment/opencost`. OpenCost doesn't reload the pricing ConfigMap on its own; until it restarts, it keeps exporting the old prices.
 
 The figures below are from before the switch to EC2 prices (GCP defaults).
 

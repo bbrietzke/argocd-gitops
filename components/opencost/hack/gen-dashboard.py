@@ -6,7 +6,7 @@ Grafana sidecar, label grafana_dashboard=1, any namespace):
   base/grafana-dashboard-cost-centers.yaml  OpenCost / Cost centers (olympians)
 
 Built only from OpenCost's exported metrics plus kube-state-metrics. Re-run after editing:
-  python3 opencost/hack/gen-dashboard.py && make -C opencost prerequisites
+  python3 components/opencost/hack/gen-dashboard.py, then commit (Argo CD applies it)
 
 Notes on the queries:
 - OpenCost's series are deduplicated with max by (...): after an OpenCost restart the old pod's

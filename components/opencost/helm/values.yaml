@@ -1,4 +1,4 @@
-# OpenCost (https://github.com/opencost/opencost-helm-chart), pinned in ../Makefile.
+# OpenCost (https://github.com/opencost/opencost-helm-chart), version pinned in apps/opencost.yaml.
 # Reads usage from kube-prometheus-stack's Prometheus (monitoring/) and exports its own cost
 # metrics back to it through a ServiceMonitor, for the Grafana dashboard in base/.
 

@@ -27,5 +27,8 @@ spec:
     server: https://kubernetes.default.svc
     namespace: opencost
   syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
     syncOptions:
       - ServerSideApply=true
