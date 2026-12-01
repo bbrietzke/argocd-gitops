@@ -1,0 +1,31 @@
+# OpenCost: cloud-equivalent cost allocation, exported to Prometheus for Grafana (needs monitoring,
+# on kube-olympians). See components/opencost/README.md.
+# Three sources: the upstream chart (pinned), this repo as $values for its Helm values, and the
+# kustomize base (namespace and the Grafana dashboard ConfigMaps).
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: opencost
+  namespace: argocd
+spec:
+  project: default
+  sources:
+    - repoURL: https://opencost.github.io/opencost-helm-chart
+      chart: opencost
+      targetRevision: 2.5.35
+      helm:
+        releaseName: opencost
+        valueFiles:
+          - $values/components/opencost/helm/values.yaml
+    - repoURL: https://git.faultycloud.xyz/olympians/gitops.git
+      targetRevision: main
+      ref: values
+    - repoURL: https://git.faultycloud.xyz/olympians/gitops.git
+      targetRevision: main
+      path: components/opencost/base
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: opencost
+  syncPolicy:
+    syncOptions:
+      - ServerSideApply=true
