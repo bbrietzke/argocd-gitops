@@ -1,6 +1,6 @@
 # Scrapes Karpenter's metrics (:8080, port "metrics"; enabled in helm/values.yaml). The chart has no
 # ServiceMonitor, and kube-prometheus-stack's Prometheus picks up PodMonitors in every namespace.
-# Used by the Karpenter row of the capacity dashboard (monitoring/hack/gen-capacity-dashboard.py).
+# Used by the Karpenter row of the capacity dashboard (components/monitoring/hack/gen-capacity-dashboard.py).
 apiVersion: monitoring.coreos.com/v1
 kind: PodMonitor
 metadata:

@@ -28,7 +28,7 @@ The label can also go on a **pod** (pod template labels) or a **PVC**, and the m
 | Compute (CPU and memory requests) | the pod's `cost-center`, else its namespace's, else `unallocated` |
 | Storage (PV size × price) | the PVC's `cost-center`, else the claim namespace's, else `unallocated` |
 
-- **Pod labels** reach Prometheus through OpenCost (`kube_pod_labels`). **PVC labels** come from kube-state-metrics, whose allowlist in `monitoring/helm/values.yaml` permits only `cost-center` on PVCs.
+- **Pod labels** reach Prometheus through OpenCost (`kube_pod_labels`). **PVC labels** come from kube-state-metrics, whose allowlist in `components/monitoring/helm/values.yaml` permits only `cost-center` on PVCs.
 - **Idle capacity** (node cost minus allocated compute) is shown on its own line and isn't shared out to cost centers.
 - **`unallocated`** should stay at $0. If it doesn't, something is unlabeled: `kubectl get namespaces -L cost-center`.
 

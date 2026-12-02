@@ -34,7 +34,7 @@ Karpenter only manages nodes that have a NodeClaim. The control plane and the Te
 ## Metrics
 The controller serves Prometheus metrics on `:8080/metrics`. `metrics.enabled` in `helm/values.yaml` only names the port. The chart has no ServiceMonitor, so `base/podmonitor.yaml` scrapes it every 30s as job `kube-system/karpenter`.
 
-They feed the **Karpenter** row of Grafana's **Capacity / Nodes (olympians)** dashboard (`monitoring/hack/gen-capacity-dashboard.py`):
+They feed the **Karpenter** row of Grafana's **Capacity / Nodes (olympians)** dashboard (`components/monitoring/hack/gen-capacity-dashboard.py`):
 - burst CPU and memory against the NodePool's limits
 - NodeClaims created against nodes registered, which makes the spare-NodeClaim issue below visible
 - removals by reason
