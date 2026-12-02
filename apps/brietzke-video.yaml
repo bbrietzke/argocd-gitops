@@ -1,0 +1,18 @@
+# brietzke-video: MiroTalk C2C video calls at video.brietzke.me. See components/brietzke-video/README.md.
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: brietzke-video
+  namespace: argocd
+spec:
+  project: default
+  source:
+    repoURL: https://git.faultycloud.xyz/olympians/gitops.git
+    targetRevision: main
+    path: components/brietzke-video/overlays/olympians
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: mirotalk
+  syncPolicy:
+    syncOptions:
+      - ServerSideApply=true

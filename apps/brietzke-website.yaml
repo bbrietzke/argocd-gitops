@@ -1,0 +1,18 @@
+# brietzke-website: brietzke.me, the Hugo site. See components/brietzke-website/README.md.
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: brietzke-website
+  namespace: argocd
+spec:
+  project: default
+  source:
+    repoURL: https://git.faultycloud.xyz/olympians/gitops.git
+    targetRevision: main
+    path: components/brietzke-website/overlays/olympians
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: brietzke-me
+  syncPolicy:
+    syncOptions:
+      - ServerSideApply=true
