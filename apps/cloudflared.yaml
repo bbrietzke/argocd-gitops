@@ -1,0 +1,19 @@
+# cloudflared: the Cloudflare Tunnel connector that carries all public *.brietzke.me traffic to
+# Traefik's traefik-public Gateway. See components/cloudflared/README.md.
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: cloudflared
+  namespace: argocd
+spec:
+  project: default
+  source:
+    repoURL: https://git.faultycloud.xyz/olympians/gitops.git
+    targetRevision: main
+    path: components/cloudflared/overlays/olympians
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: cloudflared
+  syncPolicy:
+    syncOptions:
+      - ServerSideApply=true

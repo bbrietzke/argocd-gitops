@@ -1,0 +1,13 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+metadata:
+  name: cloudflared-whoami-kustomization
+# Tunnel smoke test, NOT deployed by Argo CD (no Application points here). Apply by hand:
+#   kubectl apply -k components/cloudflared/overlays/whoami
+# and remove with kubectl delete -k on the same path.
+resources:
+- whoami.yaml
+
+labels:
+  - pairs:
+      app.kubernetes.io/managed-by: kustomize
