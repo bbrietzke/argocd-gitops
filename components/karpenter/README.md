@@ -8,7 +8,7 @@ Deployed by Argo CD (`apps/karpenter.yaml`, automated sync, prune and self-heal)
 | --- | --- |
 | Upgrade the chart | Bump `targetRevision` in `apps/karpenter.yaml` (and the version notes here) |
 | Change the template, NodeClass or NodePool | Edit `base/` and commit. A new template image URL downloads to every host first (about a minute) |
-| Remove | **First** delete `base/nodepool.yaml` from the kustomization and commit, and wait until Karpenter has drained and deleted its VMs (`kubectl get nodeclaims` empty). Only then delete `apps/karpenter.yaml`: deleting the Application removes the controller and its CRDs in no particular order, which could leave VMs running on Proxmox |
+| Remove | **First** delete `base/nodepool.yaml` from the kustomization and commit, and wait until Karpenter has drained and deleted its VMs (`kubectl get nodeclaims` empty). Only then remove the rest as in the repo README ("Removing a component"). With the finalizer, deleting the Application removes the controller and its CRDs in no particular order, which could leave VMs running on Proxmox if NodeClaims were left |
 
 ## How a node is made
 1. A pod is pending. Karpenter picks an instance type from NodePool `burst` and creates a NodeClaim, e.g. `burst-r4m5x`.

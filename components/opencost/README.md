@@ -15,7 +15,7 @@ Deployed by **Argo CD** (`apps/opencost.yaml`) since 2026-12-01; before that, by
 | Change prices or chart settings | Edit `helm/values.yaml` and commit. Argo CD applies it, but **OpenCost only reads new prices after a restart**: `kubectl -n opencost rollout restart deployment/opencost` |
 | Upgrade the chart | Change `targetRevision` in `apps/opencost.yaml` and commit |
 | Regenerate the dashboards | Edit `hack/gen-dashboard.py`, run `python3 components/opencost/hack/gen-dashboard.py` (writes both ConfigMaps in `base/`), commit |
-| Remove | Delete `apps/opencost.yaml` and commit. Argo CD prunes everything |
+| Remove | Add the resources finalizer (`kubectl -n argocd patch application opencost --type merge -p '{"metadata":{"finalizers":["resources-finalizer.argocd.argoproj.io"]}}'`), then delete `apps/opencost.yaml` and commit (README: "Removing a component") |
 
 ## Prices: cloud-equivalent
 `helm/values.yaml` → `customPricing.costModel` holds **AWS EC2 `us-east-1`** prices (since 2026-12-01; before that, OpenCost's GCP `us-central1` defaults). The figures answer **"what would these workloads cost on AWS"**, not the home bill.

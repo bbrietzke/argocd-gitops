@@ -8,7 +8,7 @@ Deployed by Argo CD (`apps/brietzke-video.yaml`, automated sync, prune and self-
 | --- | --- |
 | Change config | Edit `base/config.yaml`, commit and push. Argo CD applies it, but **doesn't restart the pod**, and MiroTalk reads its environment only at start: then run `kubectl -n mirotalk rollout restart deployment/mirotalk` |
 | Change a secret | Change it in Bitwarden, then `kubectl -n mirotalk annotate externalsecret mirotalk-secrets force-sync=$(date +%s) --overwrite` and restart as above |
-| Remove | Delete `apps/brietzke-video.yaml` (nothing is stored, so nothing is lost) |
+| Remove | Add the resources finalizer (`kubectl -n argocd patch application brietzke-video --type merge -p '{"metadata":{"finalizers":["resources-finalizer.argocd.argoproj.io"]}}'`), then delete `apps/brietzke-video.yaml` and commit (README: "Removing a component"). Nothing is stored, so nothing is lost |
 
 ## How it works
 - **This pod** serves the web app and the Socket.IO **signaling**, WebSocket only, through Cloudflare → cloudflared → `traefik-public`. That's how the two browsers find each other.
