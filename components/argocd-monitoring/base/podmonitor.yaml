@@ -1,0 +1,19 @@
+# Scrapes every Argo CD component's metrics port (named "metrics" in the argo-cd chart): the
+# application controller (:8082), server (:8083), repo-server (:8084) and ApplicationSet
+# controller (:8080). Redis has no metrics port, so it isn't matched. The job label is the pod's
+# app.kubernetes.io/name, e.g. argocd-application-controller.
+# The controller's NetworkPolicy (from the chart) already allows the metrics port from every
+# namespace; the other components have none.
+apiVersion: monitoring.coreos.com/v1
+kind: PodMonitor
+metadata:
+  name: argocd
+  namespace: argocd
+spec:
+  jobLabel: app.kubernetes.io/name
+  selector:
+    matchLabels:
+      app.kubernetes.io/instance: argocd
+  podMetricsEndpoints:
+    - port: metrics
+      interval: 30s

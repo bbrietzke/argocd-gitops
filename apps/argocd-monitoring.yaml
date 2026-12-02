@@ -1,0 +1,33 @@
+# argocd-monitoring: Prometheus scraping, alerts and a Grafana dashboard for Argo CD itself.
+# Argo CD is installed from kube-olympians (argocd/), before monitoring exists, so its chart
+# doesn't create ServiceMonitors; this separate app adds them once the Prometheus CRDs are there.
+# On a rebuild it fails until the monitoring app has installed the CRDs; the retry policy keeps
+# trying (SkipDryRunOnMissingResource lets it get as far as applying). See
+# components/argocd-monitoring/README.md.
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: argocd-monitoring
+  namespace: argocd
+spec:
+  project: default
+  source:
+    repoURL: https://git.faultycloud.xyz/olympians/gitops.git
+    targetRevision: main
+    path: components/argocd-monitoring/base
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: argocd
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
+    syncOptions:
+      - ServerSideApply=true
+      - SkipDryRunOnMissingResource=true
+    retry:
+      limit: -1          # until the CRDs exist
+      backoff:
+        duration: 30s
+        factor: 2
+        maxDuration: 10m

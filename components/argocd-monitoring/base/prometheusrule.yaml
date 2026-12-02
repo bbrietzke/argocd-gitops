@@ -1,0 +1,55 @@
+# Alerts for Argo CD and the Applications it manages. Alertmanager sends them to Pushover
+# (components/monitoring/README.md), grouped by namespace (argocd).
+apiVersion: monitoring.coreos.com/v1
+kind: PrometheusRule
+metadata:
+  name: argocd
+  namespace: argocd
+spec:
+  groups:
+    - name: argocd
+      rules:
+        - alert: ArgoCDAppOutOfSync
+          # Every app has automated sync and self-heal, so OutOfSync should last minutes at most.
+          expr: max by (name) (argocd_app_info{sync_status="OutOfSync"}) == 1
+          for: 30m
+          labels: {severity: warning, namespace: argocd}
+          annotations:
+            summary: "Argo CD app {{ $labels.name }} has been OutOfSync for 30 minutes"
+            description: "Automated sync hasn't brought it back. Look at the app in https://argocd.faultycloud.xyz/applications/argocd/{{ $labels.name }} (sync errors, a resource that keeps drifting)."
+        - alert: ArgoCDAppUnhealthy
+          expr: max by (name, health_status) (argocd_app_info{health_status!~"Healthy|Progressing"}) == 1
+          for: 15m
+          labels: {severity: warning, namespace: argocd}
+          annotations:
+            summary: "Argo CD app {{ $labels.name }} is {{ $labels.health_status }}"
+            description: "It has been {{ $labels.health_status }} for 15 minutes. https://argocd.faultycloud.xyz/applications/argocd/{{ $labels.name }}"
+        - alert: ArgoCDAppStuckProgressing
+          expr: max by (name) (argocd_app_info{health_status="Progressing"}) == 1
+          for: 1h
+          labels: {severity: warning, namespace: argocd}
+          annotations:
+            summary: "Argo CD app {{ $labels.name }} has been Progressing for an hour"
+            description: "Something in it never became ready (a pod that can't start, a PVC that won't bind)."
+        - alert: ArgoCDSyncFailed
+          expr: sum by (name, phase) (increase(argocd_app_sync_total{phase=~"Error|Failed"}[15m])) > 0
+          labels: {severity: warning, namespace: argocd}
+          annotations:
+            summary: "A sync of Argo CD app {{ $labels.name }} ended {{ $labels.phase }}"
+            description: "See the app's last sync result in the UI. Automated sync retries a failed revision only with a retry policy."
+        - alert: ArgoCDComponentDown
+          expr: up{namespace="argocd", job=~"argocd-.*"} == 0
+          for: 10m
+          labels: {severity: warning, namespace: argocd}
+          annotations:
+            summary: "Argo CD's {{ $labels.job }} isn't being scraped"
+            description: "{{ $labels.pod }} has been down or unreachable for 10 minutes."
+        - alert: ArgoCDMetricsMissing
+          # No controller metrics at all: the controller or this PodMonitor is gone, and the
+          # alerts above can't fire.
+          expr: absent(argocd_app_info)
+          for: 15m
+          labels: {severity: warning, namespace: argocd}
+          annotations:
+            summary: Prometheus has no Argo CD application metrics
+            description: Either the application controller is down or the argocd PodMonitor isn't scraping it.
