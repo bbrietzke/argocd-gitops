@@ -153,9 +153,9 @@ ts(20, "Reconcile duration", [
     target("histogram_quantile(0.95, sum by (le) (rate(argocd_app_reconcile_bucket[5m])))", "p95", "B")], 0, 32,
     "How long one reconcile (comparing an app's desired and live state) takes.", w=8, unit="s")
 ts(21, "Reconciles per minute", [
-    target("sum by (name) (rate(argocd_app_reconcile_count[5m])) * 60", "{{name}}")], 8, 32,
-    "Reconciles per minute per application. Apps are refreshed every 3 minutes and on every watched change.",
-    w=8, stack=True)
+    target("sum(rate(argocd_app_reconcile_count[5m])) * 60", "reconciles")], 8, 32,
+    "Reconciles per minute, all applications (the metric has no per-app label). Apps are refreshed every 3 minutes and on every watched change.",
+    w=8)
 ts(22, "Work queues", [
     target(f'sum by (name) (workqueue_depth{{{NS}, job="argocd-application-controller"}})', "{{name}}")], 16, 32,
     "Items waiting in the controller's queues. Staying above 0 means the controller can't keep up.", w=8)
@@ -175,15 +175,15 @@ ts(25, "Cluster events processed", [
 row(103, "Repo server, git and Redis", 48)
 ts(30, "Git requests", [
     target("sum by (request_type) (rate(argocd_git_request_total[5m])) * 60", "{{request_type}}")], 0, 49,
-    "Git operations per minute against Forgejo (ls-remote checks for new commits, fetch).", w=8)
+    "Git operations per minute against Forgejo (fetch, ls-remote). The series only exist after the repo-server's first request of each kind since it started.", w=8)
 ts(31, "Git request duration (p95)", [
     target("histogram_quantile(0.95, sum by (le, request_type) (rate(argocd_git_request_duration_seconds_bucket[5m])))",
            "{{request_type}}")], 8, 49,
     "95th percentile git request time. Slow here means Forgejo or the network is slow.", w=8, unit="s")
 ts(32, "gRPC errors", [
-    target(f'sum by (job, grpc_method, grpc_code) (rate(grpc_server_handled_total{{{NS}, grpc_code!="OK"}}[5m]))',
+    target(f'(sum by (job, grpc_method, grpc_code) (rate(grpc_server_handled_total{{{NS}, grpc_code!="OK"}}[5m])) > 0)',
            "{{job}} {{grpc_method}} {{grpc_code}}")], 16, 49,
-    "Failed gRPC calls on the server and repo-server, e.g. manifest generation errors (a broken chart or kustomization).",
+    "Failed gRPC calls on the server and repo-server, e.g. manifest generation errors (a broken chart or kustomization). Only non-zero series; empty is good.",
     w=8, unit="reqps")
 ts(33, "Redis requests", [
     target('sum by (initiator, failed) (rate(argocd_redis_request_total[5m]))', "{{initiator}} failed={{failed}}")], 0, 57,

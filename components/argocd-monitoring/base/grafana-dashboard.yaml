@@ -919,7 +919,7 @@ data:
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "description": "Reconciles per minute per application. Apps are refreshed every 3 minutes and on every watched change.",
+          "description": "Reconciles per minute, all applications (the metric has no per-app label). Apps are refreshed every 3 minutes and on every watched change.",
           "gridPos": {
             "h": 8,
             "w": 8,
@@ -932,8 +932,8 @@ data:
                 "type": "prometheus",
                 "uid": "prometheus"
               },
-              "expr": "sum by (name) (rate(argocd_app_reconcile_count[5m])) * 60",
-              "legendFormat": "{{name}}",
+              "expr": "sum(rate(argocd_app_reconcile_count[5m])) * 60",
+              "legendFormat": "reconciles",
               "refId": "A",
               "format": "time_series"
             }
@@ -947,7 +947,7 @@ data:
                 "fillOpacity": 10,
                 "showPoints": "never",
                 "stacking": {
-                  "mode": "normal",
+                  "mode": "none",
                   "group": "A"
                 }
               }
@@ -1232,7 +1232,7 @@ data:
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "description": "Git operations per minute against Forgejo (ls-remote checks for new commits, fetch).",
+          "description": "Git operations per minute against Forgejo (fetch, ls-remote). The series only exist after the repo-server's first request of each kind since it started.",
           "gridPos": {
             "h": 8,
             "w": 8,
@@ -1348,7 +1348,7 @@ data:
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "description": "Failed gRPC calls on the server and repo-server, e.g. manifest generation errors (a broken chart or kustomization).",
+          "description": "Failed gRPC calls on the server and repo-server, e.g. manifest generation errors (a broken chart or kustomization). Only non-zero series; empty is good.",
           "gridPos": {
             "h": 8,
             "w": 8,
@@ -1361,7 +1361,7 @@ data:
                 "type": "prometheus",
                 "uid": "prometheus"
               },
-              "expr": "sum by (job, grpc_method, grpc_code) (rate(grpc_server_handled_total{namespace=\"argocd\", grpc_code!=\"OK\"}[5m]))",
+              "expr": "(sum by (job, grpc_method, grpc_code) (rate(grpc_server_handled_total{namespace=\"argocd\", grpc_code!=\"OK\"}[5m])) > 0)",
               "legendFormat": "{{job}} {{grpc_method}} {{grpc_code}}",
               "refId": "A",
               "format": "time_series"
