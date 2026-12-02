@@ -1,0 +1,19 @@
+# brietzke-photos: Pixelfed at photos.brietzke.me (login through Pocket ID). See
+# components/brietzke-photos/README.md.
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: brietzke-photos
+  namespace: argocd
+spec:
+  project: default
+  source:
+    repoURL: https://git.faultycloud.xyz/olympians/gitops.git
+    targetRevision: main
+    path: components/brietzke-photos/overlays/olympians
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: pixelfed
+  syncPolicy:
+    syncOptions:
+      - ServerSideApply=true

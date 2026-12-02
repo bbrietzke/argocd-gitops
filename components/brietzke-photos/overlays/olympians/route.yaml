@@ -1,0 +1,16 @@
+# photos.brietzke.me through the Cloudflare tunnel (wildcard *.brietzke.me, so nothing to change in
+# Cloudflare). Remove it from kustomization.yaml to take the site offline. No auth at Traefik: Pixelfed logs users in itself, through Pocket ID (OIDC).
+apiVersion: gateway.networking.k8s.io/v1
+kind: HTTPRoute
+metadata:
+  name: pixelfed
+  namespace: pixelfed
+spec:
+  parentRefs:
+    - {name: traefik-public, namespace: traefik}
+  hostnames:
+    - photos.brietzke.me
+  rules:
+    - backendRefs:
+        - name: pixelfed
+          port: 80

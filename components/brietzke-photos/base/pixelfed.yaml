@@ -1,0 +1,187 @@
+# Pixelfed v0.15.2 (https://github.com/pixelfed/pixelfed): one pod with three processes, all from
+# the same image (upstream's docker-compose.yml, with one queue worker instead of Horizon):
+#   web        FrankenPHP on :8080; runs migrations and the other start-up tasks (AUTORUN_*)
+#   worker     php artisan queue:work: image processing, federation deliveries, ...
+#   scheduler  periodic tasks (php artisan schedule:work)
+# They share the storage volume (media, Passport keys), which is ReadWriteOnce, hence one pod and
+# Recreate. The image runs as www-data (UID 33); pinned by digest (multi-arch index).
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: pixelfed-storage
+  namespace: pixelfed
+spec:
+  accessModes: ["ReadWriteOnce"]
+  storageClassName: ceph-rbd-ssd
+  resources:
+    requests:
+      storage: 20Gi
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: pixelfed
+  namespace: pixelfed
+  labels:
+    app.kubernetes.io/name: pixelfed
+spec:
+  replicas: 1
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: pixelfed
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: pixelfed
+    spec:
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 33
+        runAsGroup: 33
+        fsGroup: 33
+        fsGroupChangePolicy: OnRootMismatch
+        seccompProfile:
+          type: RuntimeDefault
+      initContainers:
+        # The volume hides the image's storage/ directory, whose skeleton (framework/cache,
+        # framework/sessions, framework/views, logs, app/public, ...) Laravel needs. Copy anything
+        # missing into the volume; existing files are never overwritten (--update=none, which,
+        # unlike -n, exits 0 when it skips). Not -a: the volume's root is owned by root, so
+        # preserving its timestamps fails.
+        - name: storage-skeleton
+          image: ghcr.io/pixelfed/pixelfed:v0.15.2@sha256:e95f23f061d48b5c1d1df57fe7516d05a763679822445ef4b0623f3d9d92447e
+          command: ["cp", "-R", "--update=none", "/var/www/html/storage/.", "/mnt/storage/"]
+          resources:
+            requests: {cpu: 10m, memory: 16Mi}
+            limits: {memory: 64Mi}
+          securityContext: &restricted
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop: ["ALL"]
+          volumeMounts:
+            - name: storage
+              mountPath: /mnt/storage
+        # The image gives /usr/local/bin/frankenphp the file capability cap_net_bind_service (for
+        # ports below 1024). Under Pod Security "restricted" (no privilege escalation, no
+        # capabilities) the kernel refuses to exec it: "Operation not permitted". Port 8080
+        # doesn't need it, so run a plain copy: cp doesn't carry the capability over. The web
+        # container finds it first on its PATH.
+        - name: frankenphp-nocap
+          image: ghcr.io/pixelfed/pixelfed:v0.15.2@sha256:e95f23f061d48b5c1d1df57fe7516d05a763679822445ef4b0623f3d9d92447e
+          command: ["cp", "/usr/local/bin/frankenphp", "/opt/frankenphp/frankenphp"]
+          resources:
+            requests: {cpu: 10m, memory: 16Mi}
+            limits: {memory: 64Mi}
+          securityContext: *restricted
+          volumeMounts:
+            - name: frankenphp
+              mountPath: /opt/frankenphp
+      containers:
+        - name: web
+          image: ghcr.io/pixelfed/pixelfed:v0.15.2@sha256:e95f23f061d48b5c1d1df57fe7516d05a763679822445ef4b0623f3d9d92447e
+          envFrom: &env
+            - configMapRef:
+                name: pixelfed-config
+            - secretRef:
+                name: pixelfed-secrets
+          env:
+            # The image's PATH with /opt/frankenphp (the copy without the file capability) first.
+            - name: PATH
+              value: /opt/frankenphp:/usr/local/vips/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
+          ports:
+            - name: http
+              containerPort: 8080
+          # Pixelfed's health endpoint (through the app; Laravel's /up isn't routed in this build).
+          # The first start runs every migration, so give it a few minutes.
+          startupProbe:
+            httpGet: {path: /api/service/health-check, port: http}
+            periodSeconds: 10
+            failureThreshold: 60
+          readinessProbe:
+            httpGet: {path: /api/service/health-check, port: http}
+            periodSeconds: 15
+            timeoutSeconds: 5
+          livenessProbe:
+            httpGet: {path: /api/service/health-check, port: http}
+            periodSeconds: 60
+            timeoutSeconds: 5
+            failureThreshold: 3
+          resources:
+            requests: {cpu: 100m, memory: 256Mi}
+            limits: {memory: 1Gi}
+          securityContext: *restricted
+          volumeMounts:
+            - name: storage
+              mountPath: /var/www/html/storage
+            - name: frankenphp
+              mountPath: /opt/frankenphp
+              readOnly: true
+        # One plain queue worker instead of Laravel Horizon. Horizon runs a master, five supervisors
+        # and their workers, each a PHP process of ~82 MB: 1.2 GB idle, measured on 2026-12-01. One
+        # worker handles every queue Horizon would (config/horizon.php), in priority order, one job
+        # at a time, which is plenty for a few users. No Horizon dashboard (/admin/horizon).
+        # --memory: exit (and be restarted) if a job leaves it above 384 MB.
+        - name: worker
+          image: ghcr.io/pixelfed/pixelfed:v0.15.2@sha256:e95f23f061d48b5c1d1df57fe7516d05a763679822445ef4b0623f3d9d92447e
+          # args, not command: keep the image's entrypoint (it applies the PHP_* settings).
+          args:
+            - php
+            - artisan
+            - queue:work
+            - redis
+            - --queue=high,inbox,pushnotify,follow,default,shared,deliver,feed,story,groups,mmo,low,delete,adelete,move,intbg
+            - --sleep=3
+            - --tries=3
+            - --timeout=300
+            - --memory=384
+          envFrom: *env
+          env: &no-autorun
+            - name: AUTORUN_ENABLED
+              value: "false"
+          resources:
+            requests: {cpu: 50m, memory: 128Mi}
+            limits: {memory: 768Mi}
+          securityContext: *restricted
+          volumeMounts:
+            - name: storage
+              mountPath: /var/www/html/storage
+        - name: scheduler
+          image: ghcr.io/pixelfed/pixelfed:v0.15.2@sha256:e95f23f061d48b5c1d1df57fe7516d05a763679822445ef4b0623f3d9d92447e
+          args: ["php", "artisan", "schedule:work"]
+          envFrom: *env
+          env: *no-autorun
+          livenessProbe:
+            exec:
+              command: ["healthcheck-schedule"]
+            initialDelaySeconds: 60
+            periodSeconds: 60
+            timeoutSeconds: 10
+          resources:
+            requests: {cpu: 20m, memory: 128Mi}
+            limits: {memory: 384Mi}
+          securityContext: *restricted
+          volumeMounts:
+            - name: storage
+              mountPath: /var/www/html/storage
+      volumes:
+        - name: storage
+          persistentVolumeClaim:
+            claimName: pixelfed-storage
+        - name: frankenphp
+          emptyDir:
+            sizeLimit: 256Mi
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: pixelfed
+  namespace: pixelfed
+spec:
+  selector:
+    app.kubernetes.io/name: pixelfed
+  ports:
+    - name: http
+      port: 80
+      targetPort: http

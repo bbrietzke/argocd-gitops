@@ -1,0 +1,31 @@
+# Pixelfed's PostgreSQL login role and database in CloudNativePG cluster00, as separate objects so
+# cluster00's own spec (owned by the postgresql component) is never touched. Covered by cluster00's
+# snapshot and Backblaze B2 backups: accounts, posts, follows and settings live here. Media files
+# don't: they're on the pixelfed-storage volume.
+apiVersion: postgresql.cnpg.io/v1
+kind: DatabaseRole
+metadata:
+  name: pixelfed
+  namespace: db
+spec:
+  cluster:
+    name: cluster00
+  name: pixelfed
+  comment: Pixelfed (pixelfed namespace), owner of the pixelfed database
+  ensure: present
+  login: true
+  passwordSecret:
+    name: pixelfed-db-credentials
+  databaseRoleReclaimPolicy: retain
+---
+apiVersion: postgresql.cnpg.io/v1
+kind: Database
+metadata:
+  name: pixelfed
+  namespace: db
+spec:
+  cluster:
+    name: cluster00
+  name: pixelfed
+  owner: pixelfed
+  databaseReclaimPolicy: retain

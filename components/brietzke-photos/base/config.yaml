@@ -1,0 +1,88 @@
+# Pixelfed settings as environment variables (upstream's .env.example lists them all). Secrets
+# (APP_KEY, DB_PASSWORD, PF_OIDC_CLIENT_*) come from the pixelfed-secrets Secret instead.
+# With ENABLE_CONFIG_CACHE, settings changed in the admin dashboard are stored in the database and
+# override these.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: pixelfed-config
+  namespace: pixelfed
+data:
+  APP_NAME: Brietzke Photos
+  APP_ENV: production
+  APP_DEBUG: "false"
+  # The domain is part of every account's fediverse identity (@user@photos.brietzke.me). Don't
+  # change it once federation is on.
+  APP_URL: https://photos.brietzke.me
+  APP_DOMAIN: photos.brietzke.me
+  ADMIN_DOMAIN: photos.brietzke.me
+  SESSION_DOMAIN: photos.brietzke.me
+  # Only Traefik reaches the pod; it forwards the visitor's address and https from Cloudflare.
+  TRUST_PROXIES: "*"
+  FORCE_HTTPS_URLS: "true"
+  ENABLE_CONFIG_CACHE: "true"
+  LOG_CHANNEL: stderr
+
+  DB_CONNECTION: pgsql
+  DB_HOST: cluster00-rw.db.svc
+  DB_PORT: "5432"
+  DB_DATABASE: pixelfed
+  DB_USERNAME: pixelfed
+  DB_SSLMODE: require
+
+  # Valkey (valkey.yaml): cache and queues. Sessions are in the database.
+  REDIS_CLIENT: predis
+  REDIS_SCHEME: tcp
+  REDIS_HOST: valkey
+  REDIS_PORT: "6379"
+  CACHE_STORE: redis
+  QUEUE_DRIVER: redis
+  SESSION_DRIVER: database
+  BROADCAST_DRIVER: log
+
+  # Accounts: only through Pocket ID. Password signup is off; Pixelfed creates the account on a
+  # user's first OIDC login (it doesn't check OPEN_REGISTRATION for that), so who can log in to the
+  # Pocket ID client decides who gets an account.
+  OPEN_REGISTRATION: "false"
+  ENFORCE_EMAIL_VERIFICATION: "false"
+  PF_ADMIN_INVITES_ENABLED: "false"
+  INSTANCE_CUR_REG: "false"
+  PF_OIDC_ENABLED: "true"
+  PF_OIDC_SCOPES: openid profile email
+  PF_OIDC_AUTHORIZE_URL: https://auth.brietzke.me/authorize
+  PF_OIDC_TOKEN_URL: https://auth.brietzke.me/api/oidc/token
+  PF_OIDC_PROFILE_URL: https://auth.brietzke.me/api/oidc/userinfo
+  PF_OIDC_LOGOUT_URL: https://auth.brietzke.me/api/oidc/end-session
+  PF_OIDC_USERNAME_FIELD: preferred_username
+  PF_OIDC_FIELD_ID: sub
+  # Mobile and third-party apps log in over OAuth (Laravel Passport). Its keys are generated once
+  # into the storage volume, once, with `make passport-keys` (README.md).
+  OAUTH_ENABLED: "true"
+
+  # Federation: off until the instance is tested. To turn it on, set both to "true", run
+  # commit, restart Pixelfed, then `make instance-actor` (README.md).
+  ACTIVITY_PUB: "false"
+  AP_REMOTE_FOLLOW: "false"
+
+  # No mail server yet. OIDC accounts arrive with a verified email, so nothing needs to send mail.
+  MAIL_DRIVER: log
+
+  # The image turns on OPcache for command-line PHP too, and every CLI process (the queue worker,
+  # the scheduler, artisan) gets its own OPcache memory. Long-running workers load their code once,
+  # so it buys little there. The web server keeps it (PHP_OPCACHE_ENABLE).
+  PHP_OPCACHE_ENABLE_CLI: "0"
+
+  # Media: stored on the pixelfed-storage volume (no S3).
+  IMAGE_DRIVER: vips
+  MAX_PHOTO_SIZE: "15000"
+
+  # serversideup/php (the image's base): TLS ends at Cloudflare, and the web container runs the
+  # Laravel start-up tasks (migrations, storage link, caches). The worker and the scheduler turn
+  # AUTORUN off in pixelfed.yaml.
+  SSL_MODE: "off"
+  HEALTHCHECK_PATH: /api/service/health-check
+  PHP_OPCACHE_ENABLE: "1"
+  AUTORUN_ENABLED: "true"
+  AUTORUN_LARAVEL_MIGRATION: "true"
+  AUTORUN_LARAVEL_MIGRATION_ISOLATION: "true"
+  AUTORUN_LARAVEL_STORAGE_LINK: "true"
