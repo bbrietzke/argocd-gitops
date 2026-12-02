@@ -1,0 +1,28 @@
+# How Karpenter builds a node: clone the "talos" template onto any Proxmox host (Balanced
+# spreads them), with the boot disk on the shared Ceph pool-ssd, and boot it with the Talos
+# user-data from talos-user-data.yaml.
+apiVersion: karpenter.proxmox.sinextra.dev/v1alpha1
+kind: ProxmoxNodeClass
+metadata:
+  name: talos
+spec:
+  region: proxmox-home
+  placementStrategy:
+    zoneBalance: Balanced
+  instanceTemplateRef:
+    kind: ProxmoxTemplate
+    name: talos
+  bootDevice:
+    size: 32Gi
+    storage: pool-ssd
+  metadataOptions:
+    type: cdrom
+    templatesRef:
+      name: karpenter-talos-templates
+      namespace: kube-system
+    valuesRef:
+      name: karpenter-talos-values
+      namespace: kube-system
+  tags:
+    - karpenter
+    - olympians

@@ -1,0 +1,32 @@
+# The VM template Karpenter clones, one per Proxmox host. Karpenter downloads the image into
+# `local` (the only storage with the import content type) and keeps each host's template disk
+# on that host's local-lvm. The image is the same Image Factory schematic and Talos version as
+# ../proxmox-talos (qemu-guest-agent, iscsi-tools, nfs-utils). Changing the URL drifts every
+# Karpenter node onto the new image.
+apiVersion: karpenter.proxmox.sinextra.dev/v1alpha1
+kind: ProxmoxTemplate
+metadata:
+  name: talos
+spec:
+  sourceImage:
+    url: https://factory.talos.dev/image/4b2a39c20ab109cc9564318dabde7361dbab88b4564d8ad8d16b0db4e4d8f35d/v1.14.7/nocloud-amd64.qcow2
+    imageName: talos-v1.14.7-4b2a39c2-nocloud-amd64.qcow2
+  storageIDs:
+    - local
+    - local-lvm
+  machine: q35
+  bios: seabios
+  cpu:
+    type: host
+  agent:
+    enabled: true
+    type: virtio
+  vga:
+    type: serial0
+  network:
+    - name: net0
+      model: virtio
+      bridge: vmbr0
+  tags:
+    - karpenter
+    - olympians

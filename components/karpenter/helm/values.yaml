@@ -1,0 +1,24 @@
+# karpenter-provider-proxmox chart 0.7.1 (provider v0.17.0), pinned in apps/karpenter.yaml.
+# See ../README.md. Proxmox API config comes from the ExternalSecret in base/external-secrets.yaml.
+existingConfigSecret: karpenter-provider-proxmox
+existingConfigSecretKey: config.yaml
+
+# Never run the controller on a node it manages: losing that node would stop Karpenter
+# from replacing it. Replaces the chart's default (a zone anti-affinity).
+affinity:
+  nodeAffinity:
+    requiredDuringSchedulingIgnoredDuringExecution:
+      nodeSelectorTerms:
+        - matchExpressions:
+            - key: karpenter.sh/nodepool
+              operator: DoesNotExist
+
+settings:
+  # No CPU overcommit: a 4-vCPU instance type gets 4 host cores' worth of scheduling.
+  cpuOvercommitRatio: 1
+
+# Prometheus metrics on :8080/metrics. The controller serves them either way; enabling names the
+# container port "metrics", which base/podmonitor.yaml scrapes (the chart has no ServiceMonitor).
+metrics:
+  enabled: true
+  port: 8080

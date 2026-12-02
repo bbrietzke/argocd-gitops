@@ -1,0 +1,36 @@
+# Karpenter with the Proxmox provider: burst Talos worker VMs on pve0-2. See
+# components/karpenter/README.md.
+# Sources: the provider chart (OCI, pinned; it carries the CRDs), this repo as $values, and the
+# kustomize base (ExternalSecrets, Talos user-data, ProxmoxTemplate, ProxmoxNodeClass, NodePool,
+# PodMonitor). SkipDryRunOnMissingResource lets a fresh install apply the custom resources in the
+# same sync as the CRDs that define them.
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: karpenter
+  namespace: argocd
+  annotations:
+    argocd.argoproj.io/compare-options: ServerSideDiff=true
+spec:
+  project: default
+  sources:
+    - repoURL: ghcr.io/sergelogvinov/charts
+      chart: karpenter-provider-proxmox
+      targetRevision: 0.7.1
+      helm:
+        releaseName: karpenter
+        valueFiles:
+          - $values/components/karpenter/helm/values.yaml
+    - repoURL: https://git.faultycloud.xyz/olympians/gitops.git
+      targetRevision: main
+      ref: values
+    - repoURL: https://git.faultycloud.xyz/olympians/gitops.git
+      targetRevision: main
+      path: components/karpenter/base
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: kube-system
+  syncPolicy:
+    syncOptions:
+      - ServerSideApply=true
+      - SkipDryRunOnMissingResource=true

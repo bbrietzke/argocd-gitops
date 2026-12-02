@@ -1,0 +1,17 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+metadata:
+  name: karpenter-base-kustomization
+resources:
+  # Proxmox API config and the Talos base config, from Bitwarden (sync wave -1).
+  - external-secrets.yaml
+  - talos-user-data.yaml
+  - proxmox-template.yaml
+  - nodeclass.yaml
+  - nodepool.yaml
+  # Prometheus scrape of the controller (metrics enabled in helm/values.yaml).
+  - podmonitor.yaml
+
+labels:
+  - pairs:
+      app.kubernetes.io/managed-by: argocd

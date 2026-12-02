@@ -1,0 +1,39 @@
+# Talos user-data for Karpenter's VMs, a Go template rendered by the provider per VM and
+# delivered on the nocloud CD-ROM (metadataOptions.type: cdrom). Talos reads it as its machine
+# config. Not secret: the secrets come in through .Values (Secret karpenter-talos-values).
+#
+# The provider's default meta-data (local-hostname = NodeClaim name) and network-config (DHCP)
+# are kept, so only user-data is overridden.
+#
+# Per VM, on top of the cluster's base worker config:
+# - hostname = the NodeClaim name. Karpenter requires node name == VM name == NodeClaim name.
+# - kubelet providerID = proxmox://proxmox-home/<vmid>, which is how Karpenter matches the Node
+#   to its NodeClaim (no Proxmox cloud controller manager needed).
+# - registerWithTaints karpenter.sh/unregistered: Karpenter removes it once it has synced the
+#   NodePool's labels and taints onto the node.
+# Keep the kubelet image in step with the cluster's Kubernetes version (../proxmox-talos
+# kubernetes_version).
+apiVersion: v1
+kind: Secret
+metadata:
+  name: karpenter-talos-templates
+  namespace: kube-system
+type: Opaque
+stringData:
+  user-data: |
+    {{ .Values.baseConfig }}
+    ---
+    apiVersion: v1alpha1
+    kind: HostnameConfig
+    auto: "off"
+    hostname: {{ .Metadata.Hostname }}
+    ---
+    apiVersion: v1alpha1
+    kind: KubeletConfig
+    image: ghcr.io/siderolabs/kubelet:v1.37.2
+    defaultRuntimeSeccompProfileEnabled: true
+    config:
+      providerID: {{ .Metadata.ProviderID }}
+      registerWithTaints:
+        - key: karpenter.sh/unregistered
+          effect: NoExecute
