@@ -2,11 +2,18 @@
 
 [Harbor](https://goharbor.io/) is the cluster's private container and Helm-chart registry, with vulnerability scanning (Trivy). It runs in the `harbor` namespace at **https://harbor.faultycloud.xyz**.
 
-| Task | Command (from `harbor/`) |
+Deployed by Argo CD (`apps/harbor.yaml`, automated sync, prune and self-heal): the goharbor chart, `helm/values.yaml`, and `overlays/olympians` (namespace, the cluster00 DatabaseRole/Database, and ExternalSecrets at sync wave -1). Moved here from kube-olympians `harbor/` on 2026-12-02.
+
+| Task | How |
 | --- | --- |
-| Install or upgrade | `make helm` (runs `prerequisites` first) |
-| Admin password (user `admin`) | `make password` |
-| Remove the release (keeps data) | `make uninstall-helm` |
+| Upgrade | Bump `targetRevision` in `apps/harbor.yaml` (and the image tags in `helm/values.yaml`) |
+| Admin password (user `admin`) | Bitwarden `harbor/harbor-admin/HARBOR_ADMIN_PASSWORD`, or `kubectl -n harbor get secret harbor-admin -o jsonpath='{.data.HARBOR_ADMIN_PASSWORD}' | base64 -d` |
+| Remove (keeps data) | See "Uninstalling" |
+
+## Internal secrets (why they're in Bitwarden)
+The chart generates Harbor's internal secrets (core secret, CSRF key, token-signing key and certificate, jobservice secret, registry HTTP secret, the registry's htpasswd login) with random functions, and keeps them stable across `helm upgrade` only through Helm's `lookup`. Argo CD renders with `helm template`, where `lookup` returns nothing, so every render would produce new values: permanent drift, and rotated secrets on every sync.
+
+So they were copied from the running Helm install into Bitwarden on 2026-12-02 (`harbor/<secret>/<key>`; checked byte-identical) and come back through `base/internal-secrets.yaml` as Secrets `harbor-core-internal`, `harbor-core-token`, `harbor-jobservice-internal`, `harbor-registry-internal` and `harbor-registry-credentials`. `helm/values.yaml` points the chart at them (`core.existingSecret`, `core.existingXsrfSecret`, `core.secretName`, `jobservice.existingSecret`, `registry.existingSecret`, `registry.credentials.existingSecret`), and the chart then renders identically every time. **To rotate one,** change it in Bitwarden, force the ExternalSecret to sync, and restart core, jobservice and registry. `REGISTRY_PASSWD` and `REGISTRY_HTPASSWD` must be changed together (htpasswd is the bcrypt of the password, user `harbor_registry_user`).
 
 ## Design
 
@@ -29,13 +36,14 @@
 
 ## Prerequisites
 
-1. `postgresql` with `cluster00` running (`make -C postgresql olympians`).
-2. `traefik` with the wildcard listeners (`make -C traefik postCertManager`).
-3. **DNS:** `harbor.faultycloud.xyz` must resolve to the Gateway, `192.168.3.200`, on the LAN. That includes **the nodes themselves**, because containerd pulls images by that name. Add it on OpenWRT (DHCP and DNS → Hostnames, or `address=/harbor.faultycloud.xyz/192.168.3.200` in dnsmasq). Until then, only clients with an `/etc/hosts` entry can reach Harbor.
+1. kube-olympians `postgresql` with `cluster00` running (`make -C postgresql olympians`).
+2. kube-olympians `traefik` with the wildcard listeners (`make -C traefik postCertManager`).
+3. kube-olympians `external-secrets` (Bitwarden).
+4. **DNS:** `harbor.faultycloud.xyz` must resolve to the Gateway, `192.168.3.200`, on the LAN. That includes **the nodes themselves**, because containerd pulls images by that name. Add it on OpenWRT (DHCP and DNS → Hostnames, or `address=/harbor.faultycloud.xyz/192.168.3.200` in dnsmasq). Until then, only clients with an `/etc/hosts` entry can reach Harbor.
 
-## How `make prerequisites` sets it up
+## How the database and passwords are set up
 
-1. The passwords live in **Bitwarden Secrets Manager** (see `external-secrets/README.md`):
+1. The passwords live in **Bitwarden Secrets Manager** (see kube-olympians `external-secrets/README.md`):
    - `db/harbor-db-credentials/password`: the PostgreSQL login for the `harbor` role.
    - `harbor/harbor-admin/HARBOR_ADMIN_PASSWORD`: Harbor's initial admin password.
 2. It applies `overlays/olympians`:
@@ -49,14 +57,14 @@
 
 Both use [declarative role management](https://cloudnative-pg.io/docs/1.30/declarative_role_management/) through separate `DatabaseRole` and `Database` objects in the `db` namespace, each referencing `cluster: {name: cluster00}`. The `cluster00` Cluster object, which the postgresql component owns, is never modified.
 
-- **The first reconcile fails briefly.** On a fresh DatabaseRole, it reports `applied=false` with `secrets "harbor-db-credentials" is forbidden` for about 30 seconds. The operator first has to add that Secret to the instance's RBAC Role, and then CNPG retries and succeeds. That's why `make prerequisites` waits for `applied=true` **and** an empty message, not just `applied`.
-- **A stale error can stick.** If a DatabaseRole ever shows `applied=true` with a leftover error message, metadata changes such as annotations don't trigger a new reconcile. A real spec change does, for example editing `comment` and re-running `make prerequisites`.
+- **The first reconcile fails briefly.** On a fresh DatabaseRole, it reports `applied=false` with `secrets "harbor-db-credentials" is forbidden` for about 30 seconds. The operator first has to add that Secret to the instance's RBAC Role, and then CNPG retries and succeeds. Argo CD's health check for DatabaseRole doesn't look at this, so after a fresh install check `kubectl -n db get databaserole harbor -o jsonpath='{.status.applied} {.status.message}'` shows `true` and no message.
+- **A stale error can stick.** If a DatabaseRole ever shows `applied=true` with a leftover error message, metadata changes such as annotations don't trigger a new reconcile. A real spec change does, for example editing `comment` and committing.
 - **Rotating the password:** change `db/harbor-db-credentials/password` in Bitwarden. ESO syncs it within an hour, or right away after `kubectl -n db annotate externalsecret harbor-db-credentials force-sync=$(date +%s) --overwrite` (and the same for `harbor-database` in `harbor`). CNPG updates the role, but Harbor reads `harbor-database` only at startup, so restart `harbor-core` and `harbor-jobservice` afterwards.
 
 ## Using Harbor
 
 ```sh
-make password                                     # admin password
+kubectl -n harbor get secret harbor-admin -o jsonpath='{.data.HARBOR_ADMIN_PASSWORD}' | base64 -d   # admin password
 docker login harbor.faultycloud.xyz -u admin
 docker tag alpine:3 harbor.faultycloud.xyz/library/alpine:3
 docker push harbor.faultycloud.xyz/library/alpine:3
@@ -82,13 +90,12 @@ kubectl -n <ns> create secret docker-registry harbor-pull \
 - A multi-arch `busybox:1.37` was copied into `library` with `skopeo copy --all`, from a pod with a `hostAliases` entry for `harbor.faultycloud.app`, because node DNS wasn't set up yet. It read back as arm64 both with credentials and anonymously.
 - A Trivy scan completed in about a minute.
 
-The admin password (Bitwarden `harbor/harbor-admin/HARBOR_ADMIN_PASSWORD`, `make password`) is only read the first time Harbor initialises its database. Change it later in the UI, and update Bitwarden to match.
+The admin password (Bitwarden `harbor/harbor-admin/HARBOR_ADMIN_PASSWORD`) is only read the first time Harbor initialises its database. Change it later in the UI, and update Bitwarden to match.
 
 ## Uninstalling
 
-`make uninstall-helm` removes the release but **keeps the data**:
+Removing the Application with its resources (repo README, "Removing a component") deletes Harbor's workloads but **keeps the data**:
 - the PVCs (`resourcePolicy: keep`)
-- the `harbor` namespace and its Secrets
 - the `harbor` database in cluster00 (`databaseReclaimPolicy: retain`)
 - the `harbor` role
 
@@ -100,4 +107,4 @@ kubectl -n db delete database harbor                          # the database its
 kubectl -n db exec cluster00-1 -c postgres -- psql -U postgres -c 'DROP DATABASE harbor'
 ```
 
-Then remove the role. Set `ensure: absent` in `base/database-role.yaml` and re-run `make prerequisites`, so CNPG drops it, then `kubectl -n db delete databaserole harbor`. Deleting the DatabaseRole alone keeps the role in PostgreSQL (`retain`).
+Then remove the role. Before removing the Application, set `ensure: absent` in `base/database-role.yaml` and commit, so CNPG drops it; then `kubectl -n db delete databaserole harbor`. Deleting the DatabaseRole alone keeps the role in PostgreSQL (`retain`).
