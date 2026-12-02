@@ -1,0 +1,23 @@
+# cost-centers: cost-center labels on namespaces nothing else creates, and the warn-only
+# admission policy with the allowed values. See components/cost-centers/README.md.
+# ServerSideDiff: the namespace entries are partial objects; only a server-side diff compares
+# them correctly against the full live namespaces.
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: cost-centers
+  namespace: argocd
+  annotations:
+    argocd.argoproj.io/compare-options: ServerSideDiff=true
+spec:
+  project: default
+  source:
+    repoURL: https://git.faultycloud.xyz/olympians/gitops.git
+    targetRevision: main
+    path: components/cost-centers
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: kube-system
+  syncPolicy:
+    syncOptions:
+      - ServerSideApply=true

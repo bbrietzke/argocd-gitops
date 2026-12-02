@@ -1,0 +1,81 @@
+# cost-center labels for namespaces that no manifest in kube-olympians or this repo creates
+# (Kubernetes itself, Talos, Helm --create-namespace, upstream install manifests). Namespaces a
+# component creates carry the label in their own namespace manifest instead.
+#
+# These are PARTIAL objects. Argo CD applies them server-side (ServerSideApply=true), so only the
+# cost-center label (and Argo CD's tracking annotation) is owned here; nothing Helm, Talos or the
+# owning component manages is touched.
+#
+# Every one carries Prune=false and Delete=false: removing an entry here, or deleting the
+# Application, must NEVER delete the namespace itself (kube-system!). Argo CD just stops tracking it.
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: default
+  annotations: {argocd.argoproj.io/sync-options: "Prune=false,Delete=false"}
+  labels: {cost-center: platform}
+---
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: kube-system
+  annotations: {argocd.argoproj.io/sync-options: "Prune=false,Delete=false"}
+  labels: {cost-center: platform}
+---
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: kube-public
+  annotations: {argocd.argoproj.io/sync-options: "Prune=false,Delete=false"}
+  labels: {cost-center: platform}
+---
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: kube-node-lease
+  annotations: {argocd.argoproj.io/sync-options: "Prune=false,Delete=false"}
+  labels: {cost-center: platform}
+---
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: cilium
+  annotations: {argocd.argoproj.io/sync-options: "Prune=false,Delete=false"}
+  labels: {cost-center: platform}
+---
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: cilium-secrets
+  annotations: {argocd.argoproj.io/sync-options: "Prune=false,Delete=false"}
+  labels: {cost-center: platform}
+---
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: cert-manager
+  annotations: {argocd.argoproj.io/sync-options: "Prune=false,Delete=false"}
+  labels: {cost-center: platform}
+---
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: cnpg-system
+  annotations: {argocd.argoproj.io/sync-options: "Prune=false,Delete=false"}
+  labels: {cost-center: platform}
+---
+# rook-ceph is created by `make -C ceph-external prerequisites`, whose manifest carries the same label;
+# traefik by `make -C traefik helm` on the Helm route (the kustomize route's manifest carries it too).
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: rook-ceph
+  annotations: {argocd.argoproj.io/sync-options: "Prune=false,Delete=false"}
+  labels: {cost-center: platform}
+---
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: traefik
+  annotations: {argocd.argoproj.io/sync-options: "Prune=false,Delete=false"}
+  labels: {cost-center: platform}
