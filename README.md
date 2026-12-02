@@ -24,6 +24,9 @@ Forgejo can't be managed from here.
 - **Server-side apply** (`ServerSideApply=true`), as the Makefiles did, so large CRDs fit.
 - **Automated sync with prune and self-heal.** Change things by committing here, not with kubectl:
   Argo CD reverts manual edits.
+- **`app.kubernetes.io/managed-by: argocd`** on everything a component's kustomization renders
+  (kube-olympians uses `kustomize`). Change it when moving a component. Chart-rendered resources
+  keep the chart's own `Helm`, because Argo CD renders charts with `helm template`.
 - **Secrets** stay in Bitwarden. Components carry ExternalSecrets, never secret values.
 - **Pods don't restart when a ConfigMap or Secret changes**, the same as before. Restart them by
   hand (`kubectl rollout restart`) until a reloader is added.
