@@ -9,6 +9,9 @@ installed from [github.com/bbrietzke/kube-olympians](https://github.com/bbrietzk
 | `apps/` | One Argo CD `Application` per component. Adding a file here deploys it. Deleting it only deletes the Application and **orphans** the component's resources, which keep running: no Application has the `resources-finalizer`. See "Removing a component". |
 | `components/<name>/` | The component's manifests: kustomize bases, Helm values, its README. |
 
+**Rebuilding the cluster:** kube-olympians `REBUILD.md`. This repo lives on Forgejo, which a rebuild
+recreates empty, so keep a copy elsewhere (GitHub) and push it back before installing Argo CD.
+
 ## The boundary
 **Here:** components that can be rebuilt from git without ordering tricks, and that Argo CD
 doesn't need in order to run.

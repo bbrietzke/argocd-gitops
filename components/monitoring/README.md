@@ -12,7 +12,7 @@ Deployed by Argo CD (`apps/monitoring.yaml`, automated sync, prune and self-heal
 
 | Task | How |
 | --- | --- |
-| Upgrade the chart | Bump `targetRevision` in `apps/monitoring.yaml`. Read the chart's upgrade notes first: CRD changes are applied by Argo CD (server-side), unlike `helm upgrade`, which never touched CRDs |
+| Upgrade the chart | Bump `targetRevision` in `apps/monitoring.yaml`, and `CHART_VERSION` in kube-olympians `prometheus-crds/Makefile` to match (it installs the same CRDs early on a rebuild). Read the chart's upgrade notes first: CRD changes are applied by Argo CD (server-side), unlike `helm upgrade`, which never touched CRDs |
 | Change settings | Edit `helm/values.yaml` and commit |
 | Remove | Not by deleting `apps/monitoring.yaml`: the Application has no resources finalizer, so that orphans everything. Its CRDs back PodMonitors and PrometheusRules in both repos; removing them deletes all of those |
 
