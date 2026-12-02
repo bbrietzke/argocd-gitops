@@ -1,0 +1,12 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+metadata:
+  name: harbor-base-kustomization
+resources:
+  - namespace.yaml
+  - database-role.yaml
+  - database.yaml
+  # The DB and admin passwords, from Bitwarden (sync wave -1).
+  - external-secrets.yaml
+  # Harbor's internal secrets, from Bitwarden (sync wave -1). See the file for why.
+  - internal-secrets.yaml

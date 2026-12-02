@@ -1,0 +1,11 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+metadata:
+  name: harbor-olympians-kustomization
+# harbor namespace (Gateway label), the cluster00 "harbor" Database and the password Secrets.
+resources:
+- ../../base
+
+labels:
+  - pairs:
+      app.kubernetes.io/managed-by: argocd

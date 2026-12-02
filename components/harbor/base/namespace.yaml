@@ -1,0 +1,10 @@
+---
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: harbor
+  labels:
+    # Chargeback: OpenCost dashboards group cost by this (see components/opencost in the olympians/gitops repo).
+    cost-center: platform
+    # Lets Harbor's HTTPRoute attach to traefik-gateway (see traefik/helm/postCertManager.yaml).
+    olympians/traefik-gateway: allowed

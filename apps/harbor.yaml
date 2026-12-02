@@ -1,0 +1,33 @@
+# Harbor: the container registry at harbor.faultycloud.xyz (LAN). See components/harbor/README.md.
+# Sources: the goharbor chart (pinned), this repo as $values, and the kustomize overlay (namespace,
+# the "harbor" DatabaseRole/Database in cluster00, and the ExternalSecrets for its passwords and
+# internal secrets, sync wave -1).
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: harbor
+  namespace: argocd
+  annotations:
+    argocd.argoproj.io/compare-options: ServerSideDiff=true
+spec:
+  project: default
+  sources:
+    - repoURL: https://helm.goharbor.io
+      chart: harbor
+      targetRevision: 1.19.4
+      helm:
+        releaseName: harbor
+        valueFiles:
+          - $values/components/harbor/helm/values.yaml
+    - repoURL: https://git.faultycloud.xyz/olympians/gitops.git
+      targetRevision: main
+      ref: values
+    - repoURL: https://git.faultycloud.xyz/olympians/gitops.git
+      targetRevision: main
+      path: components/harbor/overlays/olympians
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: harbor
+  syncPolicy:
+    syncOptions:
+      - ServerSideApply=true
