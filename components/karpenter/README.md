@@ -1,12 +1,14 @@
 # Karpenter on Proxmox
 
-[Karpenter](https://karpenter.sh) with [karpenter-provider-proxmox](https://github.com/sergelogvinov/karpenter-provider-proxmox) (chart 0.7.1, provider v0.17.0, CRDs `v1alpha1`) adds Talos worker VMs on pve0–pve2 when pods are pending, and removes them when they're empty or underused. The two Terraform workers from `../proxmox-talos` stay as the stable base. Karpenter only bursts on top of them.
+[Karpenter](https://karpenter.sh) with [karpenter-provider-proxmox](https://github.com/sergelogvinov/karpenter-provider-proxmox) (chart 0.7.1, provider v0.17.0, CRDs `v1alpha1`) adds Talos worker VMs on pve0–pve2 when pods are pending, and removes them when they're empty or underused. The two Terraform workers from `kube-olympians' sibling `../proxmox-talos`` stay as the stable base. Karpenter only bursts on top of them.
 
-| Task | Command (from `karpenter/`) |
+Deployed by Argo CD (`apps/karpenter.yaml`, automated sync, prune and self-heal): the provider chart from `ghcr.io/sergelogvinov/charts` (an OCI Helm repository declared in kube-olympians `argocd/helm/values.yaml`), `helm/values.yaml`, and `base/`. Moved here from kube-olympians `karpenter/` on 2026-12-02. Needs, on kube-olympians Makefiles: external-secrets (Bitwarden) and ceph-external.
+
+| Task | How |
 | --- | --- |
-| Install / upgrade | `make helm` (runs `prerequisites`: the ExternalSecrets). Needs `external-secrets/` |
-| Template, NodeClass, NodePool | `make olympians`. The first run downloads the Talos image to every host (about a minute) |
-| Remove | `make uninstall-helm`. It deletes the NodePool first, so Karpenter drains and deletes its own VMs |
+| Upgrade the chart | Bump `targetRevision` in `apps/karpenter.yaml` (and the version notes here) |
+| Change the template, NodeClass or NodePool | Edit `base/` and commit. A new template image URL downloads to every host first (about a minute) |
+| Remove | **First** delete `base/nodepool.yaml` from the kustomization and commit, and wait until Karpenter has drained and deleted its VMs (`kubectl get nodeclaims` empty). Only then delete `apps/karpenter.yaml`: deleting the Application removes the controller and its CRDs in no particular order, which could leave VMs running on Proxmox |
 
 ## How a node is made
 1. A pod is pending. Karpenter picks an instance type from NodePool `burst` and creates a NodeClaim, e.g. `burst-r4m5x`.
@@ -57,7 +59,7 @@ A privilege-separated token gets the intersection of the user's and the token's 
 
 The API URL is pve0 only (`https://192.168.3.11:8006`). While pve0 is down, Karpenter can't add or remove nodes; existing nodes keep running.
 
-## Secrets (Bitwarden, via `overlays/prerequisites`)
+## Secrets (Bitwarden, via `base/external-secrets.yaml`)
 | Bitwarden secret | Becomes |
 | --- | --- |
 | `kube-system/karpenter-provider-proxmox/token_secret` | `config.yaml` in Secret `karpenter-provider-proxmox` (templated with URL, token ID and region) |
@@ -73,7 +75,7 @@ talosctl -n <terraform worker IP> get machineconfig v1alpha1 -o jsonpath='{.spec
 ```
 
 ## After a cluster rebuild
-1. Regenerate `baseConfig` (above) and push it to Bitwarden. Then `make helm olympians`.
+1. Regenerate `baseConfig` (above) and push it to Bitwarden. Argo CD reinstalls the rest; force the ExternalSecret to sync (`kubectl -n kube-system annotate externalsecret karpenter-talos-values force-sync=$(date +%s) --overwrite`) if it ran before the new value was in.
 2. The templates on Proxmox (VMs 1000–1002) survive a rebuild, and a fresh install reuses them.
 
 Done 2026-11-30 after the rebuild onto pod CIDR `10.254.0.0/20`. A burst node joined with pod range `10.254.3.0/24` within 141 s, and consolidation removed it and its VM afterwards.
