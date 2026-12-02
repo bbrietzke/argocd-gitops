@@ -5,7 +5,7 @@
 | Where | What |
 | --- | --- |
 | Grafana → **OpenCost / Cluster cost (olympians)** | Monthly cluster, allocated, idle and storage cost; cost per namespace; cost per node |
-| Grafana → **OpenCost / Cost centers (olympians)** | Chargeback: cost per `cost-center` label (pod/PVC label, else namespace label, else `unallocated`), idle shown separately, and a cost-center × namespace table. See `cost-centers/README.md` |
+| Grafana → **OpenCost / Cost centers (olympians)** | Chargeback: cost per `cost-center` label (pod/PVC label, else namespace label, else `unallocated`), idle shown separately, and a cost-center × namespace table. See `components/cost-centers/README.md` |
 | https://opencost.faultycloud.xyz | OpenCost's own UI and API (`/model/allocation/compute?window=1d&aggregate=namespace`). LAN only, no login |
 
 Deployed by **Argo CD** (`apps/opencost.yaml`) since 2026-12-01; before that, by the `opencost/` Makefile in [kube-olympians](https://github.com/bbrietzke/kube-olympians). Needs `monitoring` (kube-olympians) for Prometheus and Grafana.
