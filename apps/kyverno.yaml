@@ -1,6 +1,6 @@
 # Kyverno: policy engine (validate, mutate, generate, clean up). See components/kyverno/README.md.
-# Three sources: the upstream chart (pinned), this repo as $values for its Helm values, and the
-# kustomize base (the namespace).
+# Four sources: the upstream chart (pinned), this repo as $values for its Helm values, the
+# kustomize base (the namespace), and the policies (sync wave 1).
 apiVersion: argoproj.io/v1alpha1
 kind: Application
 metadata:
@@ -24,6 +24,9 @@ spec:
     - repoURL: https://git.faultycloud.xyz/olympians/gitops.git
       targetRevision: main
       path: components/kyverno/base
+    - repoURL: https://git.faultycloud.xyz/olympians/gitops.git
+      targetRevision: main
+      path: components/kyverno/policies
   destination:
     server: https://kubernetes.default.svc
     namespace: kyverno

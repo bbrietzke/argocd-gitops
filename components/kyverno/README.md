@@ -4,14 +4,20 @@
 mutates and generates Kubernetes resources and cleans them up, as described by policy resources. It
 runs as admission webhooks plus background controllers.
 
-**Only the engine is installed. No policies ship with it.** Until a policy exists, Kyverno doesn't
-block or change anything: it registers its resource webhooks only for what its policies match.
+Deployed by **Argo CD** (`apps/kyverno.yaml`): the chart, `helm/values.yaml`, `base/` (the namespace)
+and `policies/` (sync wave 1, after the chart, so the admission controller is up to validate them).
 
-Deployed by **Argo CD** (`apps/kyverno.yaml`): the chart, `helm/values.yaml` and `base/` (the namespace).
+## Policies
+Everything is **Audit only**: nothing is blocked or changed. Kyverno registers resource webhooks only
+for what its policies match.
+
+| Policy | What |
+| --- | --- |
+| `verify-brietzke-me` (ImageValidatingPolicy) | Pods using `harbor.faultycloud.xyz/brietzke-me/*` images must be signed with the brietzke-me cosign key (key-based, so the transparency log and SCT checks are skipped). Checked at admission only (no background scan). Signatures are fetched from Harbor anonymously, which works because the project is public. Making it private needs registry credentials for Kyverno. Results: `kubectl -n brietzke-me get policyreports` |
 
 | Task | How |
 | --- | --- |
-| Add a policy | Commit it as a manifest under a component's kustomization (or a new `components/kyverno/policies/` added as a source in `apps/kyverno.yaml`). Start with `validationActions: [Audit]` and check the PolicyReports before you switch to `Deny` |
+| Add a policy | Add the manifest to `policies/` and its `kustomization.yaml`, and commit. Start with `validationActions: [Audit]` and check the PolicyReports before you switch to `Deny` |
 | See what policies report | `kubectl get policyreports -A`, `kubectl get clusterpolicyreports` |
 | Change settings | Edit `helm/values.yaml` and commit |
 | Upgrade the chart | Change `targetRevision` in `apps/kyverno.yaml` and commit. Read the release notes first: Kyverno's upgrades often change CRDs and policy APIs |

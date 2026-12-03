@@ -1,0 +1,41 @@
+# Checks that every brietzke-me image from Harbor is signed with the brietzke-me cosign key.
+# Audit only: unsigned images are still admitted, and the result goes to a PolicyReport in the pod's
+# namespace (kubectl -n brietzke-me get policyreports). Admission-time only (background scan off).
+# Signatures are fetched from Harbor anonymously, which works because the brietzke-me project is public.
+# The transparency log and SCT checks are skipped: the image is signed with a key, not keyless.
+apiVersion: policies.kyverno.io/v1
+kind: ImageValidatingPolicy
+metadata:
+  name: verify-brietzke-me
+spec:
+  webhookConfiguration:
+    timeoutSeconds: 15
+  evaluation:
+    background:
+      enabled: false
+  validationActions: [Audit]
+  matchConstraints:
+    resourceRules:
+      - apiGroups: [""]
+        apiVersions: ["v1"]
+        operations: ["CREATE", "UPDATE"]
+        resources: ["pods"]
+  matchImageReferences:
+    - glob: "harbor.faultycloud.xyz/brietzke-me/*"
+  attestors:
+    - name: cosign
+      cosign:
+        key:
+          data: |
+            -----BEGIN PUBLIC KEY-----
+            MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAES8M4IqRVy4PtPPRuhT8h8j5C88Pv
+            50JQvNR5kxWgobCEJxf01+eKN+6owQqp0/3qUwDGjQIrAF+4IV2zncOoDw==
+            -----END PUBLIC KEY-----
+        ctlog:
+          insecureIgnoreTlog: true
+          insecureIgnoreSCT: true
+  validations:
+    - expression: >-
+        images.containers.map(image,
+          verifyImageSignatures(image, [attestors.cosign])).all(e, e > 0)
+      message: "image is not signed with the brietzke-me cosign key"
