@@ -1,4 +1,4 @@
-# Checks that every brietzke-me image from Harbor is signed with the brietzke-me cosign key.
+# Checks that brietzke-me images from Harbor, in the brietzke-me namespace, are signed with the brietzke-me cosign key.
 # Audit only: unsigned images are still admitted, and the result goes to a PolicyReport in the pod's
 # namespace (kubectl -n brietzke-me get policyreports). Admission-time only (background scan off).
 # Signatures are fetched from Harbor anonymously, which works because the brietzke-me project is public.
@@ -14,7 +14,19 @@ spec:
     background:
       enabled: false
   validationActions: [Audit]
+  # Kyverno being down (one admission-controller replica) must never block pod creation.
+  failurePolicy: Ignore
+  # Don't rewrite image tags to tag@digest: Argo CD would see the Deployment drift from git and
+  # self-heal in a loop. verifyDigest must be off too, or tag-only images fail the check.
+  validationConfigurations:
+    mutateDigest: false
+    verifyDigest: false
   matchConstraints:
+    # Only brietzke-me, so Kyverno isn't called for every workload in the cluster. A brietzke-me
+    # image used in another namespace isn't checked.
+    namespaceSelector:
+      matchLabels:
+        kubernetes.io/metadata.name: brietzke-me
     resourceRules:
       - apiGroups: [""]
         apiVersions: ["v1"]

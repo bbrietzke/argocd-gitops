@@ -13,11 +13,11 @@ for what its policies match.
 
 | Policy | What |
 | --- | --- |
-| `verify-brietzke-me` (ImageValidatingPolicy) | Pods using `harbor.faultycloud.xyz/brietzke-me/*` images must be signed with the brietzke-me cosign key (key-based, so the transparency log and SCT checks are skipped). Checked at admission only (no background scan). Signatures are fetched from Harbor anonymously, which works because the project is public. Making it private needs registry credentials for Kyverno. Results: `kubectl -n brietzke-me get policyreports` |
+| `verify-brietzke-me` (ImageValidatingPolicy) | Pods in the `brietzke-me` namespace using `harbor.faultycloud.xyz/brietzke-me/*` images must be signed with the brietzke-me cosign key (key-based, so the transparency log and SCT checks are skipped). Checked at admission only (no background scan). `failurePolicy: Ignore`, and `mutateDigest`/`verifyDigest` off: Kyverno's default rewrites image tags to `tag@digest`, which makes Argo CD see drift and self-heal in a loop. Signatures are fetched from Harbor anonymously, which works because the project is public. Making it private needs registry credentials for Kyverno. Results: `kubectl -n brietzke-me get policyreports` |
 
 | Task | How |
 | --- | --- |
-| Add a policy | Add the manifest to `policies/` and its `kustomization.yaml`, and commit. Start with `validationActions: [Audit]` and check the PolicyReports before you switch to `Deny` |
+| Add a policy | Add the manifest to `policies/` and its `kustomization.yaml`, and commit. Start with `validationActions: [Audit]` and check the PolicyReports before you switch to `Deny`. Set `failurePolicy: Ignore` unless it must block (Kyverno defaults to `Fail`), and for image policies turn `mutateDigest` off (see below) |
 | See what policies report | `kubectl get policyreports -A`, `kubectl get clusterpolicyreports` |
 | Change settings | Edit `helm/values.yaml` and commit |
 | Upgrade the chart | Change `targetRevision` in `apps/kyverno.yaml` and commit. Read the release notes first: Kyverno's upgrades often change CRDs and policy APIs |
