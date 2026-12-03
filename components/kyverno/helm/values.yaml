@@ -1,0 +1,32 @@
+# Kyverno (https://github.com/kyverno/kyverno/tree/main/charts/kyverno), version pinned in
+# apps/kyverno.yaml. Only the engine: no policies ship with it. See README.md.
+
+# Webhooks never see kube-system (the chart's default, repeated here so it's visible) nor argocd:
+# a bad policy must not be able to block Argo CD, which is how a bad policy gets fixed.
+config:
+  webhooks:
+    namespaceSelector:
+      matchExpressions:
+        - key: kubernetes.io/metadata.name
+          operator: NotIn
+          values:
+            - kube-system
+            - argocd
+
+# Metrics for kube-prometheus-stack (monitoring/), which picks up every ServiceMonitor in the cluster.
+admissionController:
+  serviceMonitor:
+    enabled: true
+backgroundController:
+  serviceMonitor:
+    enabled: true
+cleanupController:
+  serviceMonitor:
+    enabled: true
+reportsController:
+  serviceMonitor:
+    enabled: true
+
+# Kyverno's dashboard as a ConfigMap labeled grafana_dashboard: "1"; Grafana's sidecar loads it.
+grafana:
+  enabled: true
