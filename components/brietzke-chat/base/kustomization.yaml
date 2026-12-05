@@ -1,0 +1,13 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+metadata:
+  name: brietzke-chat-base-kustomization
+resources:
+  - namespace.yaml
+  # The NATS token, Chatto's secrets, the Pocket ID client and the owner email, from Bitwarden
+  # (sync wave -1).
+  - external-secrets.yaml
+  - config.yaml
+  # Chatto's Deployment, Service, PodMonitor, and the NetworkPolicy in front of NATS. NATS itself
+  # is the nats chart (helm/nats-values.yaml).
+  - chatto.yaml

@@ -1,0 +1,19 @@
+# Chatto at chat.brietzke.me (public, through the Cloudflare tunnel) and chat.faultycloud.xyz (LAN).
+# Chatto, its NATS server and NATS's exporter all run as UID 1000 and meet the restricted profile.
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: chatto
+  annotations:
+    # With the ExternalSecrets (wave -1), before NATS and Chatto, which need their Secrets.
+    argocd.argoproj.io/sync-wave: "-1"
+  labels:
+    # Chargeback: OpenCost dashboards group cost by this (see components/cost-centers/README.md).
+    cost-center: brietzke
+    # Lets the public route attach to traefik-public (Cloudflare tunnel).
+    olympians/exposure: public
+    # Lets the LAN route attach to traefik-gateway.
+    olympians/traefik-gateway: allowed
+    pod-security.kubernetes.io/enforce: restricted
+    pod-security.kubernetes.io/audit: restricted
+    pod-security.kubernetes.io/warn: restricted

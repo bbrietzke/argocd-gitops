@@ -1,0 +1,15 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+metadata:
+  name: brietzke-chat-olympians-kustomization
+resources:
+- ../../base
+# The public route for chat.brietzke.me. Remove this line (and commit) to take Chatto off the
+# internet while it keeps running.
+- route-public.yaml
+# The LAN route for chat.faultycloud.xyz.
+- route-lan.yaml
+
+labels:
+  - pairs:
+      app.kubernetes.io/managed-by: argocd

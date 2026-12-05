@@ -1,0 +1,18 @@
+# chat.faultycloud.xyz on the LAN (traefik-gateway; TLS ends at the Gateway with the wildcard
+# certificate, and HTTP is redirected there). Chatto knows it as an alias origin
+# (CHATTO_WEBSERVER_ALLOWED_ORIGINS). Signing in still goes through Pocket ID and the public
+# chat.brietzke.me callback, so the LAN name doesn't work without the internet.
+apiVersion: gateway.networking.k8s.io/v1
+kind: HTTPRoute
+metadata:
+  name: chatto-lan
+  namespace: chatto
+spec:
+  parentRefs:
+    - {name: traefik-gateway, namespace: traefik}
+  hostnames:
+    - chat.faultycloud.xyz
+  rules:
+    - backendRefs:
+        - name: chatto
+          port: 80

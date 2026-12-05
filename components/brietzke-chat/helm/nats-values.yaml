@@ -1,0 +1,87 @@
+# NATS for Chatto (https://github.com/nats-io/k8s/tree/main/helm/charts/nats), version pinned in
+# apps/brietzke-chat.yaml. A separate server, not Chatto's embedded one: one node with JetStream,
+# which holds all of Chatto's data (messages, accounts, uploads). See README.md.
+
+# The release is "nats" in namespace chatto: Service nats.chatto.svc:4222, StatefulSet nats.
+fullnameOverride: nats
+
+config:
+  # One node. Chatto's nats.replicas (CHATTO_NATS_REPLICAS) stays 1 to match.
+  cluster:
+    enabled: false
+  jetstream:
+    enabled: true
+    fileStore:
+      enabled: true
+      dir: /data
+      pvc:
+        enabled: true
+        size: 10Gi
+        storageClassName: ceph-rbd-ssd
+  # Monitoring endpoint (:8222): health probes and the Prometheus exporter sidecar read it.
+  monitor:
+    enabled: true
+  # Clients must present the token (Secret chatto-nats, from Bitwarden). Only Chatto has it.
+  merge:
+    authorization:
+      token: << $NATS_TOKEN >>
+
+container:
+  env:
+    NATS_TOKEN:
+      valueFrom:
+        secretKeyRef:
+          name: chatto-nats
+          key: token
+  resources:
+    requests: {cpu: 50m, memory: 128Mi}
+    limits: {memory: 512Mi}
+  merge:
+    securityContext:
+      allowPrivilegeEscalation: false
+      readOnlyRootFilesystem: true
+      capabilities:
+        drop: ["ALL"]
+
+# Reloads the server when the ConfigMap changes.
+reloader:
+  merge:
+    securityContext:
+      allowPrivilegeEscalation: false
+      readOnlyRootFilesystem: true
+      capabilities:
+        drop: ["ALL"]
+
+# Prometheus exporter sidecar (:7777) and a PodMonitor for kube-prometheus-stack.
+promExporter:
+  enabled: true
+  podMonitor:
+    enabled: true
+  merge:
+    securityContext:
+      allowPrivilegeEscalation: false
+      readOnlyRootFilesystem: true
+      capabilities:
+        drop: ["ALL"]
+
+# Pod Security "restricted": the images would otherwise run as root. fsGroup makes the JetStream
+# volume writable for UID 1000.
+podTemplate:
+  merge:
+    spec:
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 1000
+        runAsGroup: 1000
+        fsGroup: 1000
+        seccompProfile:
+          type: RuntimeDefault
+
+# One node: a PodDisruptionBudget would only block node drains.
+podDisruptionBudget:
+  enabled: false
+
+# No nats-box (a debugging Deployment). The Chatto image bundles the `nats` CLI, already pointed at
+# this server: kubectl -n chatto exec deploy/chatto -- nats stream ls
+natsBox:
+  enabled: false

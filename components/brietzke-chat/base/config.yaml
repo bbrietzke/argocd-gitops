@@ -1,0 +1,64 @@
+# Chatto's settings, as environment variables (envFrom in chatto.yaml). There's no chatto.toml:
+# Chatto runs from the environment alone when the file is missing. Secrets are in chatto-secrets.
+# Reference: https://docs.chatto.run/reference/environment-variables/
+# Chatto reads these only at start: after a change, kubectl -n chatto rollout restart deployment/chatto
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: chatto-config
+  namespace: chatto
+data:
+  CHATTO_LOG_FORMAT: json
+  CHATTO_LOG_LEVEL: info
+
+  # Web server. webserver.url is the public origin: absolute links and the OIDC callback use it.
+  # The LAN name is an alias origin (cookie login, its own OAuth identity for the bundled client).
+  CHATTO_WEBSERVER_URL: https://chat.brietzke.me
+  CHATTO_WEBSERVER_PORT: "4000"
+  CHATTO_WEBSERVER_ALLOWED_ORIGINS: https://chat.faultycloud.xyz
+  # Traefik runs as pods (pod CIDR), so trust X-Forwarded-* only from there, as Pocket ID does.
+  CHATTO_WEBSERVER_TRUSTED_PROXIES: 10.254.0.0/20
+
+  # NATS: the separate server from the nats chart (helm/nats-values.yaml), never the embedded one.
+  CHATTO_NATS_EMBEDDED_ENABLED: "false"
+  CHATTO_NATS_CLIENT_URL: nats://nats.chatto.svc:4222
+  CHATTO_NATS_CLIENT_AUTH_METHOD: token
+  # One NATS node, so one copy of each stream. Raise with a 3-node NATS cluster (README.md).
+  CHATTO_NATS_REPLICAS: "1"
+
+  # Login: Pocket ID only. No passwords and no email signup.
+  CHATTO_AUTH_DIRECT_LOGIN: "false"
+  CHATTO_AUTH_DIRECT_REGISTRATION: "false"
+  # Provider 0: Pocket ID. Its ID is part of the callback URL and of every account link: don't
+  # change it. Callback: https://chat.brietzke.me/auth/providers/pocket-id/callback
+  CHATTO_AUTH_PROVIDERS_0_ID: pocket-id
+  CHATTO_AUTH_PROVIDERS_0_TYPE: oidc
+  CHATTO_AUTH_PROVIDERS_0_LABEL: Pocket ID
+  CHATTO_AUTH_PROVIDERS_0_ISSUER_URL: https://auth.brietzke.me
+  # The first Pocket ID sign-in creates the account (the user confirms a username). Who may sign in
+  # at all is set by the client's Allowed User Groups in Pocket ID.
+  CHATTO_AUTH_PROVIDERS_0_AUTO_PROVISION: "true"
+  # Store Pocket ID's verified email: CHATTO_OWNERS_EMAILS matches against it.
+  CHATTO_AUTH_PROVIDERS_0_REQUEST_EMAIL: "true"
+
+  # Thumbnails and image processing, in this process (ffmpeg is in the image). No video uploads.
+  CHATTO_ASSET_PROCESSING_ENABLED: "true"
+
+  # Message search with the bundled Bleve index, on an emptyDir: it's disposable and rebuilt from
+  # the message history in NATS after a restart.
+  CHATTO_SEARCH_ENABLED: "true"
+  CHATTO_SEARCH_PROVIDER_ENABLED: "true"
+  CHATTO_SEARCH_PROVIDER_DIRECTORY: /data/search
+
+  # Prometheus: per-process metrics (:9090) and the deployment-wide exporter (:9100), scraped by the
+  # PodMonitor in chatto.yaml. Both on the pod IP only; no Service or route exposes them.
+  CHATTO_METRICS_ENABLED: "true"
+  CHATTO_METRICS_BIND_ADDRESS: 0.0.0.0
+  CHATTO_METRICS_PORT: "9090"
+  CHATTO_EXPORTER_ENABLED: "true"
+  CHATTO_EXPORTER_BIND_ADDRESS: 0.0.0.0
+  CHATTO_EXPORTER_PORT: "9100"
+
+  # Local operator CLI over a Unix socket inside the pod (never on the network), for recovery:
+  #   kubectl -n chatto exec deploy/chatto -- /chatto operator user list
+  CHATTO_OPERATOR_API_ENABLED: "true"

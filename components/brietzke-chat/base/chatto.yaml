@@ -1,0 +1,144 @@
+# Chatto (https://github.com/chattocorp/chatto, AGPL-3.0). Stateless: everything it keeps is in
+# NATS JetStream (helm/nats-values.yaml). One replica: each replica holds the whole server's read
+# models in memory, so more replicas add availability, not capacity, here.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: chatto
+  namespace: chatto
+  labels:
+    app.kubernetes.io/name: chatto
+spec:
+  replicas: 1
+  strategy:
+    type: RollingUpdate
+    rollingUpdate:
+      maxUnavailable: 0
+      maxSurge: 1
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: chatto
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: chatto
+    spec:
+      # The image's entrypoint starts as root only to remap the chatto user's UID (PUID/PGID), then
+      # drops to it. Running the binary directly as that user (1000) skips that and meets
+      # restricted.
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 1000
+        runAsGroup: 1000
+        fsGroup: 1000
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: chatto
+          # ghcr.io/chattocorp/chatto:0.6.1 (multi-arch index).
+          image: ghcr.io/chattocorp/chatto:0.6.1@sha256:dba207896915f097fa8171c3bb7feba59a2fa329dc8d5ae3eeb706b908b62f53
+          command: ["/chatto"]
+          args: ["run"]
+          envFrom:
+            - configMapRef:
+                name: chatto-config
+            - secretRef:
+                name: chatto-secrets
+          ports:
+            - name: http
+              containerPort: 4000
+            - name: metrics
+              containerPort: 9090
+            - name: exporter
+              containerPort: 9100
+          # Startup replays the message history from NATS; upstream allows 10 minutes.
+          startupProbe:
+            httpGet: {path: /readyz, port: http}
+            periodSeconds: 2
+            failureThreshold: 300
+          readinessProbe:
+            httpGet: {path: /readyz, port: http}
+            periodSeconds: 5
+          livenessProbe:
+            httpGet: {path: /healthz, port: http}
+            periodSeconds: 10
+          # Chatto sets Go's memory limit to 90% of the container limit.
+          resources:
+            requests: {cpu: 100m, memory: 256Mi}
+            limits: {memory: 1Gi}
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: ["ALL"]
+          volumeMounts:
+            # Temporary files (image processing) and the operator socket (/tmp/chatto).
+            - name: tmp
+              mountPath: /tmp
+            - name: home
+              mountPath: /home/chatto
+            # The disposable search index (CHATTO_SEARCH_PROVIDER_DIRECTORY).
+            - name: search
+              mountPath: /data/search
+      volumes:
+        - name: tmp
+          emptyDir: {}
+        - name: home
+          emptyDir: {}
+        - name: search
+          emptyDir:
+            sizeLimit: 2Gi
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: chatto
+  namespace: chatto
+spec:
+  selector:
+    app.kubernetes.io/name: chatto
+  ports:
+    - name: http
+      port: 80
+      targetPort: http
+---
+# Chatto's per-process metrics and its deployment-wide exporter, for kube-prometheus-stack.
+apiVersion: monitoring.coreos.com/v1
+kind: PodMonitor
+metadata:
+  name: chatto
+  namespace: chatto
+spec:
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: chatto
+  podMetricsEndpoints:
+    - port: metrics
+    - port: exporter
+---
+# Only Chatto may talk to NATS (the token is a second lock). Prometheus may scrape NATS's exporter
+# sidecar. Kubelet probes come from the node and aren't affected.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: nats
+  namespace: chatto
+spec:
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/name: nats
+      app.kubernetes.io/instance: nats
+  policyTypes: ["Ingress"]
+  ingress:
+    - from:
+        - podSelector:
+            matchLabels:
+              app.kubernetes.io/name: chatto
+      ports:
+        - port: 4222
+    - from:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: monitoring
+      ports:
+        - port: 7777

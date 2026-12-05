@@ -1,0 +1,36 @@
+# brietzke-chat: Chatto at chat.brietzke.me (public) and chat.faultycloud.xyz (LAN), login through
+# Pocket ID. See components/brietzke-chat/README.md.
+# Sources: the nats chart (pinned), this repo as $values, and the kustomize overlay (namespace,
+# ExternalSecrets at sync wave -1, Chatto, routes).
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: brietzke-chat
+  namespace: argocd
+  annotations:
+    argocd.argoproj.io/compare-options: ServerSideDiff=true
+spec:
+  project: default
+  sources:
+    - repoURL: https://nats-io.github.io/k8s/helm/charts/
+      chart: nats
+      targetRevision: 2.15.3
+      helm:
+        releaseName: nats
+        valueFiles:
+          - $values/components/brietzke-chat/helm/nats-values.yaml
+    - repoURL: https://git.faultycloud.xyz/olympians/gitops.git
+      targetRevision: main
+      ref: values
+    - repoURL: https://git.faultycloud.xyz/olympians/gitops.git
+      targetRevision: main
+      path: components/brietzke-chat/overlays/olympians
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: chatto
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
+    syncOptions:
+      - ServerSideApply=true
