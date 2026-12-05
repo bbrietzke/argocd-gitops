@@ -26,11 +26,13 @@ spec:
       # The image's entrypoint starts as root only to remap the chatto user's UID (PUID/PGID), then
       # drops to it. Running the binary directly as that user (1000) skips that and meets
       # restricted.
+      # No fsGroup: it makes every emptyDir setgid, the operator socket directory Chatto creates in
+      # /tmp inherits the bit, and Chatto refuses to start ("unsafe mode bits dgrwx------"). Chatto
+      # has no volume that needs group ownership.
       securityContext:
         runAsNonRoot: true
         runAsUser: 1000
         runAsGroup: 1000
-        fsGroup: 1000
         seccompProfile:
           type: RuntimeDefault
       containers:
