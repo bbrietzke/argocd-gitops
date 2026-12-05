@@ -18,6 +18,12 @@ config:
         enabled: true
         size: 10Gi
         storageClassName: ceph-rbd-ssd
+    # Chatto keeps one memory-backed KV bucket (MEMORY_CACHE: leases, counters, heartbeats). With
+    # the memory store off the chart renders max_memory_store: 0, and Chatto fails to start with
+    # "insufficient memory resources available". The container limit below leaves room for it.
+    memoryStore:
+      enabled: true
+      maxSize: 256Mi
   # Monitoring endpoint (:8222): health probes and the Prometheus exporter sidecar read it.
   monitor:
     enabled: true
@@ -35,7 +41,8 @@ container:
           key: token
   resources:
     requests: {cpu: 50m, memory: 128Mi}
-    limits: {memory: 512Mi}
+    # Above the 256Mi memory store (config.jetstream.memoryStore), plus the server itself.
+    limits: {memory: 768Mi}
   merge:
     securityContext:
       allowPrivilegeEscalation: false
