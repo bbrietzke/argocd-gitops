@@ -1,0 +1,41 @@
+# The cluster's one RabbitMQ: AMQP at rabbitmq.rabbitmq.svc:5672, management UI on :15672
+# (https://rabbitmq.faultycloud.xyz on the LAN, route.yaml).
+# The operator creates Service "rabbitmq" and StatefulSet "rabbitmq-server". The admin login is
+# Secret "rabbitmq-admin", from Bitwarden (external-secret.yaml). See README.md.
+apiVersion: rabbitmq.com/v1beta1
+kind: RabbitmqCluster
+metadata:
+  name: rabbitmq
+  namespace: rabbitmq
+  annotations:
+    # After the operator (wave 0): its webhooks must be serving before this can be admitted.
+    argocd.argoproj.io/sync-wave: "1"
+    # The CRD doesn't exist on the first sync's dry run.
+    argocd.argoproj.io/sync-options: SkipDryRunOnMissingResource=true
+    # Topology resources (Vhost, User, Permission, Queue, ...) from any namespace may target this
+    # cluster. They are all committed through Argo CD, so this doesn't open anything to outsiders.
+    rabbitmq.com/topology-allowed-namespaces: "*"
+spec:
+  # One node. Can be raised to 3 later (not lowered: the operator refuses scale-down). Use 3
+  # before relying on quorum queues for availability.
+  replicas: 1
+  # Pinned (the operator's default for v2.23.3), so an operator upgrade doesn't also upgrade
+  # RabbitMQ. Change it deliberately, one minor version at a time.
+  image: rabbitmq:4.3.4-management
+  # The operator's default is 2 CPU / 2Gi, requests = limits. RabbitMQ sets its memory high
+  # watermark from the memory limit.
+  resources:
+    requests:
+      cpu: 200m
+      memory: 1Gi
+    limits:
+      memory: 1Gi
+  persistence:
+    storageClassName: ceph-rbd-ssd
+    storage: 10Gi
+  service:
+    type: ClusterIP
+  # Admin login from Bitwarden (external-secret.yaml) instead of a generated rabbitmq-default-user.
+  secretBackend:
+    externalSecret:
+      name: rabbitmq-admin

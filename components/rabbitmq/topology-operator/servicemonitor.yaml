@@ -1,0 +1,29 @@
+# The topology operator serves its metrics over HTTPS (:8443) and only to callers allowed
+# GET /metrics (it checks with TokenReview and SubjectAccessReview). Prometheus's service account
+# has that (kube-prometheus-stack-prometheus ClusterRole). This monitor lives in `monitoring`
+# because that's where the account's token Secret is (a ServiceMonitor reads Secrets only from its
+# own namespace), the same token kube-prometheus-stack's own monitors use. The serving certificate
+# is self-signed by cert-manager, so it isn't verified (as upstream does).
+apiVersion: monitoring.coreos.com/v1
+kind: ServiceMonitor
+metadata:
+  name: messaging-topology-operator
+  namespace: monitoring
+spec:
+  endpoints:
+    - port: https
+      scheme: https
+      authorization:
+        type: Bearer
+        credentials:
+          name: kube-prometheus-stack-prometheus-token
+          key: token
+      tlsConfig:
+        insecureSkipVerify: true
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: messaging-topology-operator
+      control-plane: controller-manager
+  namespaceSelector:
+    matchNames:
+      - rabbitmq-system

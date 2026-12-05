@@ -1,0 +1,29 @@
+# RabbitMQ's Prometheus plugin (enabled by the operator, port "prometheus" 15692): aggregated
+# metrics, plus per-queue metrics from /metrics/detailed. From upstream
+# observability/prometheus/monitors/rabbitmq-servicemonitor.yml, without the TLS endpoints.
+apiVersion: monitoring.coreos.com/v1
+kind: ServiceMonitor
+metadata:
+  name: rabbitmq
+  namespace: rabbitmq
+spec:
+  endpoints:
+    - port: prometheus
+      scheme: http
+      interval: 15s
+      scrapeTimeout: 14s
+    - port: prometheus
+      scheme: http
+      path: /metrics/detailed
+      params:
+        family:
+          - queue_coarse_metrics
+          - queue_metrics
+      interval: 15s
+      scrapeTimeout: 14s
+  selector:
+    matchLabels:
+      app.kubernetes.io/component: rabbitmq
+  namespaceSelector:
+    matchNames:
+      - rabbitmq

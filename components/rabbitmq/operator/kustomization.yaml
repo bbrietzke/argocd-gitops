@@ -1,0 +1,31 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+metadata:
+  name: rabbitmq-operator-kustomization
+resources:
+  # RabbitMQ Cluster Operator, the upstream release manifest (pinned): namespace rabbitmq-system, CRD,
+  # RBAC, the operator Deployment, and its admission webhooks (certificate from cert-manager).
+  # To upgrade, change the version here and in the image below.
+  - https://github.com/rabbitmq/cluster-operator/releases/download/v2.23.3/cluster-operator.yml
+  # Operator metrics for kube-prometheus-stack.
+  - podmonitor.yaml
+
+patches:
+  # Chargeback label and Pod Security. The operator pod meets `restricted`.
+  - target:
+      kind: Namespace
+      name: rabbitmq-system
+    patch: |-
+      apiVersion: v1
+      kind: Namespace
+      metadata:
+        name: rabbitmq-system
+        labels:
+          cost-center: platform
+          pod-security.kubernetes.io/enforce: restricted
+          pod-security.kubernetes.io/audit: restricted
+          pod-security.kubernetes.io/warn: restricted
+
+labels:
+  - pairs:
+      app.kubernetes.io/managed-by: argocd

@@ -1,0 +1,32 @@
+# RabbitMQ: the Cluster Operator, the Messaging Topology Operator and one RabbitmqCluster. See
+# components/rabbitmq/README.md. Three sources: the two operators (upstream release manifests,
+# pinned, in rabbitmq-system) and the cluster (namespace rabbitmq: the RabbitmqCluster at sync
+# wave 1, its monitor, Grafana dashboards and the LAN route to the management UI).
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: rabbitmq
+  namespace: argocd
+  annotations:
+    argocd.argoproj.io/compare-options: ServerSideDiff=true
+spec:
+  project: default
+  sources:
+    - repoURL: https://git.faultycloud.xyz/olympians/gitops.git
+      targetRevision: main
+      path: components/rabbitmq/operator
+    - repoURL: https://git.faultycloud.xyz/olympians/gitops.git
+      targetRevision: main
+      path: components/rabbitmq/topology-operator
+    - repoURL: https://git.faultycloud.xyz/olympians/gitops.git
+      targetRevision: main
+      path: components/rabbitmq/cluster
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: rabbitmq-system
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
+    syncOptions:
+      - ServerSideApply=true

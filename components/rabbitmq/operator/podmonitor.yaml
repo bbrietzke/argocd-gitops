@@ -1,0 +1,16 @@
+# The operator's controller-runtime metrics (plain HTTP on :8080, the port named "metrics").
+# From upstream observability/prometheus/monitors/rabbitmq-cluster-operator-podmonitor.yml.
+apiVersion: monitoring.coreos.com/v1
+kind: PodMonitor
+metadata:
+  name: rabbitmq-cluster-operator
+  namespace: rabbitmq-system
+spec:
+  podMetricsEndpoints:
+    - port: metrics
+  selector:
+    matchLabels:
+      app.kubernetes.io/component: rabbitmq-operator
+  namespaceSelector:
+    matchNames:
+      - rabbitmq-system

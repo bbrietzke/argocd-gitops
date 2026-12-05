@@ -1,0 +1,26 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+metadata:
+  name: rabbitmq-topology-operator-kustomization
+resources:
+  # Messaging Topology Operator, the upstream release manifest (pinned), cert-manager variant: CRDs
+  # (Vhost, User, Permission, Queue, Exchange, Binding, Policy, ...), RBAC, the operator Deployment,
+  # and its admission webhooks. It runs in rabbitmq-system next to the cluster operator.
+  # To upgrade, change the version here.
+  - https://github.com/rabbitmq/messaging-topology-operator/releases/download/v1.20.6/messaging-topology-operator-with-certmanager.yaml
+  # Operator metrics for kube-prometheus-stack.
+  - servicemonitor.yaml
+
+patches:
+  # The manifest also creates the rabbitmq-system Namespace. ../operator owns it (labels included),
+  # and one Application can't render the same object twice.
+  - patch: |-
+      $patch: delete
+      apiVersion: v1
+      kind: Namespace
+      metadata:
+        name: rabbitmq-system
+
+labels:
+  - pairs:
+      app.kubernetes.io/managed-by: argocd

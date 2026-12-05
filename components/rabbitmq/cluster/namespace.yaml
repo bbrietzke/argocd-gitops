@@ -1,0 +1,14 @@
+# The shared RabbitMQ cluster. Its pods (as built by the operator) meet the restricted profile.
+# The management UI is on the LAN Gateway (route.yaml).
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: rabbitmq
+  labels:
+    # Chargeback: OpenCost dashboards group cost by this (see components/cost-centers/README.md).
+    cost-center: platform
+    # Lets route.yaml attach to traefik-gateway (LAN).
+    olympians/traefik-gateway: allowed
+    pod-security.kubernetes.io/enforce: restricted
+    pod-security.kubernetes.io/audit: restricted
+    pod-security.kubernetes.io/warn: restricted
