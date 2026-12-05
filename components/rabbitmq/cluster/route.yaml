@@ -7,6 +7,11 @@ kind: HTTPRoute
 metadata:
   name: rabbitmq-management
   namespace: rabbitmq
+  annotations:
+    # After the RabbitmqCluster (wave 1): its backend, Service "rabbitmq", is created by the
+    # operator. Argo CD marks a route to a missing Service Degraded, which fails the sync and would
+    # keep wave 1 from ever running.
+    argocd.argoproj.io/sync-wave: "2"
 spec:
   parentRefs:
     - {name: traefik-gateway, namespace: traefik}
