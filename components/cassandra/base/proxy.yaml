@@ -1,0 +1,85 @@
+# A stable in-cluster name for the Ollama server on Cassandra, the Mac Mini at 192.168.1.17:
+# http://cassandra.ollama.svc:11434.
+#
+# kube-source did this with a selector-less Service and a hand-written EndpointSlice. Argo CD here
+# excludes Endpoints and EndpointSlices (argocd-cm resource.exclusions), so it would never apply
+# one. A plain TCP forwarder (socat) behind an ordinary Service does the same job from git.
+apiVersion: v1
+kind: Service
+metadata:
+  name: cassandra
+  namespace: ollama
+  labels:
+    app.kubernetes.io/name: cassandra-proxy
+spec:
+  selector:
+    app.kubernetes.io/name: cassandra-proxy
+  ports:
+    - name: http
+      port: 11434
+      targetPort: ollama
+      protocol: TCP
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: cassandra-proxy
+  namespace: ollama
+  labels:
+    app.kubernetes.io/name: cassandra-proxy
+spec:
+  replicas: 2
+  strategy:
+    type: RollingUpdate
+    rollingUpdate:
+      maxUnavailable: 0
+      maxSurge: 1
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: cassandra-proxy
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: cassandra-proxy
+    spec:
+      automountServiceAccountToken: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 65534
+        runAsGroup: 65534
+        seccompProfile:
+          type: RuntimeDefault
+      topologySpreadConstraints:
+        - maxSkew: 1
+          topologyKey: kubernetes.io/hostname
+          whenUnsatisfiable: ScheduleAnyway
+          labelSelector:
+            matchLabels:
+              app.kubernetes.io/name: cassandra-proxy
+      containers:
+        - name: socat
+          # alpine/socat:1.8.1.3 (multi-arch index). The entrypoint is socat.
+          image: alpine/socat:1.8.1.3@sha256:0e7fa20211dba39c1759e602901c4b0121a17ab626cdce7f2c001ad73a5f6771
+          # One child process per connection; streamed responses (generation, pulls) pass through.
+          args:
+            - TCP-LISTEN:11434,fork,reuseaddr
+            - TCP:192.168.1.17:11434
+          ports:
+            - name: ollama
+              containerPort: 11434
+          # Checks only that socat is listening, so a Mac Mini that is asleep or off doesn't
+          # restart these pods.
+          readinessProbe:
+            tcpSocket: {port: ollama}
+            periodSeconds: 10
+          livenessProbe:
+            tcpSocket: {port: ollama}
+            periodSeconds: 30
+          resources:
+            requests: {cpu: 10m, memory: 16Mi}
+            limits: {memory: 128Mi}
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: ["ALL"]

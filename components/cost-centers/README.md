@@ -5,7 +5,7 @@ Every namespace carries a **`cost-center`** label, and the Grafana dashboard **O
 | Cost center | Namespaces |
 | --- | --- |
 | `brietzke` | `brietzke-me` (site), `mirotalk` (video), `pocket-id` (auth), `chatto` (chat) |
-| `platform` | everything else: Kubernetes and Talos system namespaces, Cilium, Rook/Ceph, Traefik, cert-manager, CloudNativePG and `db`, cloudflared and `whoami`, Forgejo, Harbor, monitoring, OpenCost, RabbitMQ (`rabbitmq-system`, `rabbitmq`) |
+| `platform` | everything else: Kubernetes and Talos system namespaces, Cilium, Rook/Ceph, Traefik, cert-manager, CloudNativePG and `db`, cloudflared and `whoami`, Forgejo, Harbor, monitoring, OpenCost, RabbitMQ (`rabbitmq-system`, `rabbitmq`), `ollama` (the Mac Mini's Ollama, `cassandra`) |
 
 Deployed by Argo CD (`apps/cost-centers.yaml`, automated sync, prune and self-heal). Moved here from kube-olympians `cost-centers/` on 2026-12-02.
 

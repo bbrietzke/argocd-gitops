@@ -1,0 +1,62 @@
+# Asks the Mac Mini to pull these models. A PostSync hook, so it runs after every sync of this
+# Application (a commit here, or self-heal); pulling a model that is already there is quick.
+# BeforeHookCreation keeps the last run (and its logs) until the next sync replaces it, and lets the
+# model list change, which a plain Job's immutable pod template wouldn't.
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: cassandra-models-job
+  namespace: ollama
+  annotations:
+    argocd.argoproj.io/hook: PostSync
+    argocd.argoproj.io/hook-delete-policy: BeforeHookCreation
+spec:
+  backoffLimit: 3
+  activeDeadlineSeconds: 7200
+  template:
+    spec:
+      restartPolicy: OnFailure
+      automountServiceAccountToken: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 100
+        runAsGroup: 101
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: model-loader
+          # curlimages/curl:8.23.0 (multi-arch index).
+          image: curlimages/curl:8.23.0@sha256:3fb7e13e5d179a845c97d78204f3f1064d1907037f26a3ebf91710571151fd93
+          env:
+            - name: MODELS
+              value: >-
+                ministral-3:3b
+                nemotron-3-nano:latest
+                gpt-oss:latest
+                nomic-embed-text:latest
+          command:
+            - sh
+            - -c
+            - |
+              set -e
+              until curl -fsS http://cassandra:11434/api/version; do
+                echo "Waiting for Ollama on cassandra..."
+                sleep 30
+              done
+              echo
+              for m in $MODELS; do
+                echo "Pulling $m"
+                # stream=false: one response when the pull finishes; -f fails the Job on an error.
+                curl -fsS -X POST http://cassandra:11434/api/pull \
+                  -H "Content-Type: application/json" \
+                  -d "{\"model\": \"$m\", \"stream\": false}"
+                echo
+              done
+          resources:
+            requests: {cpu: 10m, memory: 16Mi}
+            limits: {memory: 64Mi}
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: ["ALL"]

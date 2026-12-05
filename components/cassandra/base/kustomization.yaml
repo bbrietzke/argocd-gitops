@@ -1,0 +1,11 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+metadata:
+  name: cassandra-base-kustomization
+namespace: ollama
+resources:
+  - namespace.yaml
+  # Service cassandra and the socat Deployment behind it, which forwards to the Mac Mini.
+  - proxy.yaml
+  # PostSync hook: asks the Mac Mini to pull the models.
+  - pull-models-job.yaml

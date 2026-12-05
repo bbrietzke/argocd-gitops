@@ -1,0 +1,23 @@
+# cassandra: a stable in-cluster name (cassandra.ollama.svc:11434) for the Ollama server on the
+# Mac Mini at 192.168.1.17, and a PostSync Job that pulls its models.
+# See components/cassandra/README.md.
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: cassandra
+  namespace: argocd
+spec:
+  project: default
+  source:
+    repoURL: https://git.faultycloud.xyz/olympians/gitops.git
+    targetRevision: main
+    path: components/cassandra/overlays/olympians
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: ollama
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
+    syncOptions:
+      - ServerSideApply=true

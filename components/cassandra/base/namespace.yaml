@@ -1,0 +1,12 @@
+# ollama: the namespace for Ollama clients' stable names. Only cassandra (the Mac Mini) lives here
+# on olympians; there is no in-cluster Ollama.
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: ollama
+  labels:
+    # Chargeback: OpenCost dashboards group cost by this (see components/cost-centers/README.md).
+    cost-center: platform
+    pod-security.kubernetes.io/enforce: restricted
+    pod-security.kubernetes.io/audit: restricted
+    pod-security.kubernetes.io/warn: restricted
