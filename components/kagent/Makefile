@@ -11,8 +11,8 @@ CA_VALIDITY ?= 87600h
 .PHONY: bootstrap-secrets db-setup
 
 bootstrap-secrets: ## Generate the CA pools and DB passwords and push them into Bitwarden (once; never overwrites)
-	$(KUBECTL) create namespace $(BOOTSTRAP_NS)
-	$(KUBECTL) label namespace $(BOOTSTRAP_NS) cost-center=platform
+	$(KUBECTL) create namespace $(BOOTSTRAP_NS) --dry-run=client -o yaml \
+		| $(KUBECTL) label --local -f - cost-center=platform -o yaml | $(KUBECTL) apply -f -
 	for pool in service-dns-ca-pool pod-identity-ca-pool postgres-ca-pool actor-id-ca-pool; do \
 		$(KUBECTL_ATE) --context $(CONTEXT) admin make-ca-pool --ca-id=1 --key-type=ED25519 \
 			--validity=$(CA_VALIDITY) --name=$$pool --secret-namespace=$(BOOTSTRAP_NS) || exit 1; \
@@ -46,3 +46,34 @@ db-setup: ## Create kagent's and Substrate's PostgreSQL roles and schemas (idemp
 	{ printf "\\\\set substrate_schema substrate\n\\\\set substrate_owner_role substrate_owner\n\\\\set substrate_owner_user substrate_owner_user\n\\\\set substrate_readwrite_role substrate_readwrite\n\\\\set substrate_readwrite_user substrate_readwrite_user\n"; \
 	  printf "\\\\set substrate_owner_password '%s'\n\\\\set substrate_readwrite_password '%s'\n" "$(call pw,substrate_owner)" "$(call pw,substrate_readwrite)"; \
 	  cat db/substrate-setup.sql; } | $(PSQL)
+
+# --- Code review (README.md, "Code review") ---
+FORGEJO   = $(KUBECTL) -n forgejo exec deploy/forgejo -c forgejo --
+BOT       ?= review-bot
+HOOK_URL  := http://code-review.kagent.svc.cluster.local:8080/webhook
+
+.PHONY: code-review-secrets code-review-webhook
+
+code-review-secrets: ## Create the Forgejo bot user and its token, and push token + webhook secret to Bitwarden (once)
+	$(FORGEJO) forgejo admin user create --username $(BOT) --email $(BOT)@noreply.faultycloud.xyz \
+		--random-password --must-change-password=false >/dev/null
+	$(KUBECTL) create namespace $(BOOTSTRAP_NS) --dry-run=client -o yaml \
+		| $(KUBECTL) label --local -f - cost-center=platform -o yaml | $(KUBECTL) apply -f -
+	@token=$$($(FORGEJO) forgejo admin user generate-access-token --username $(BOT) \
+		--token-name code-review --scopes write:repository --raw) && test -n "$$token" && \
+	$(KUBECTL) -n $(BOOTSTRAP_NS) create secret generic code-review \
+		--from-literal=FORGEJO_TOKEN="$$token" --from-literal=WEBHOOK_SECRET=$$(openssl rand -hex 32) >/dev/null
+	$(KUBECTL) apply -f bootstrap/code-review-pushsecret.yaml
+	$(KUBECTL) -n $(BOOTSTRAP_NS) wait pushsecret --all --for=condition=Ready --timeout=120s
+	$(KUBECTL) delete namespace $(BOOTSTRAP_NS)
+
+# A system webhook: every repository's pull-request events go to the bridge. Uses the admin login
+# (Secret forgejo/forgejo-admin) on stdin, never on a command line. Run once code-review/ is synced.
+code-review-webhook: ## Register Forgejo's system webhook for pull requests (once)
+	@secret=$$($(KUBECTL) -n kagent get secret code-review -o jsonpath='{.data.WEBHOOK_SECRET}' | base64 -d); \
+	user=$$($(KUBECTL) -n forgejo get secret forgejo-admin -o jsonpath='{.data.username}' | base64 -d); \
+	pass=$$($(KUBECTL) -n forgejo get secret forgejo-admin -o jsonpath='{.data.password}' | base64 -d); \
+	{ printf 'user = "%s:%s"\n' "$$user" "$$pass"; \
+	  printf 'data = "{\\"type\\":\\"forgejo\\",\\"active\\":true,\\"events\\":[\\"pull_request\\"],\\"config\\":{\\"url\\":\\"%s\\",\\"content_type\\":\\"json\\",\\"secret\\":\\"%s\\"}}"\n' "$(HOOK_URL)" "$$secret"; } \
+	| curl -sS -f -K - -H 'Content-Type: application/json' -X POST https://git.faultycloud.xyz/api/v1/admin/hooks \
+		| python3 -c 'import json,sys; h=json.load(sys.stdin); print("webhook", h["id"], h["type"], h["events"], h["config"]["url"])'

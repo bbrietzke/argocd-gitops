@@ -45,6 +45,47 @@ controller's certificates. They retry until those exist, so a fresh install conv
 An agent picks its model in its AgentTemplate (`spec.modelConfig.name`) and its runtime with
 `spec.harnessRef` (`kagent-default` takes any model; `claude-default` Anthropic only).
 
+## Code review
+Every pull request on git.faultycloud.xyz, in any repository, current or future, gets an automated
+review from **`review-bot`**. It covers correctness, performance and security:
+- **Approved** when the agent's verdict is LGTM and it found nothing of high or medium severity.
+  Low-severity suggestions are listed as optional.
+- **Comment** with the list of suggested changes otherwise. It never requests changes, so a
+  wrong call by the model can't block a merge.
+
+It reviews when a PR is opened, reopened, or gets new commits (once per commit), and skips drafts.
+A review takes about 10–60 s.
+
+**How it works:**
+1. Forgejo's **system webhook** (`pull_request` events) posts to the bridge at
+   `http://code-review.kagent.svc.cluster.local:8080/webhook`. Forgejo only delivers there because
+   kube-olympians `forgejo/helm/values.yaml` lists that host in `webhook.ALLOWED_HOST_LIST`.
+2. **The bridge** (`code-review/bridge.py`, Python standard library on a pinned `python` image)
+   checks the signature, fetches the diff and the changed files at the PR's head commit, and calls
+   the agent over A2A.
+3. **The agent** `code-reviewer` (`agents/code-reviewer.yaml`, Claude Sonnet 5.5) answers in a
+   fixed JSON schema: verdict, summary, findings with category, severity, file, line and suggestion.
+   It has **no tools and no credentials**. A PR written to manipulate it can at most change its
+   verdict, and the prompt tells it to report such attempts as security findings.
+4. The bridge posts the review as `review-bot` (token scope `write:repository`).
+
+Limits: about 200 kB of diff and 200 kB of full files per PR (files over 60 kB are sent only as
+diff). Anything cut off is noted in the review.
+
+**Approvals and branch protection:** `review-bot` isn't a collaborator anywhere, so its approval
+doesn't count toward a protected branch's required approvals. To make it count, add it to the
+repo (or org team) with write access, or to the branch's approvals whitelist.
+
+**Setup (done 2026-12-06):** `make code-review-secrets` created the user and token, and pushed
+`kagent/code-review/{FORGEJO_TOKEN,WEBHOOK_SECRET}` to Bitwarden. Forgejo's allowed host list was
+changed and applied (`make helm` in kube-olympians `forgejo/`). `make code-review-webhook`
+registered the system webhook (Site Administration → Webhooks → System webhooks). To turn reviews
+off, deactivate or delete that webhook.
+
+**Tuning:** the review rules are the agent's `systemPrompt`. The budgets and the model label are
+environment variables in `code-review/bridge.yaml`. To use the cheaper Haiku, set the template's
+`modelConfig` to `anthropic-haiku`.
+
 ## Permissions
 The MCP tool server (`kagent-tools`) has the chart's default **cluster-admin** role, so agents can
 change anything. **Argo CD self-heal reverts** an agent's change to anything it manages, unless the

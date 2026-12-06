@@ -12,3 +12,6 @@ resources:
   - database.yaml
   - modelconfigs.yaml
   - route.yaml
+  # Agents, and the bridge that runs the code reviewer on Forgejo pull requests.
+  - ../agents
+  - ../code-review
