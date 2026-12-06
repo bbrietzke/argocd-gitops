@@ -67,7 +67,7 @@ Everything is in Bitwarden. `make bootstrap-secrets` generated it once (2026-12-
 | `kagent/{service-dns,pod-identity,postgres}-ca-pool/pool` | podcert controller: CA pools (ED25519, 10 years) |
 | `kagent/actor-id-ca-pool/pool`, `…/tls.crt` | Substrate API server (actor certificates); the root as `actor-id-ca-certs` for the egress gateway |
 | `kagent/actor-id-jwt-pool/pool` | Substrate identity server (actor JWTs, ES256) |
-| `kagent/egress-mitm-ca-pool/tls.crt`, `…/tls.key` | Egress gateway: intercepts agents' HTTPS (ECDSA P-256, 10 years). Without it every outbound HTTPS call fails |
+| `kagent/egress-mitm-ca-pool/tls.crt`, `…/tls.key` | Egress gateway: intercepts agents' HTTPS (ECDSA P-256, 10 years). Without it every outbound HTTPS call fails. The controller also needs the CA as a `pool`, which the ExternalSecret rebuilds from these two |
 | `db/kagent-db-credentials/{owner,readwrite}_password` | kagent's connection strings; `make db-setup` |
 | `db/substrate-db-credentials/{owner,readwrite}_password` | Substrate's connection strings; `make db-setup` |
 | `kagent/kagent-anthropic/ANTHROPIC_API_KEY` | Anthropic ModelConfigs. **Created by hand** |
