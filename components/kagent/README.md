@@ -54,7 +54,7 @@ review from **`review-bot`**. It covers correctness, performance and security:
   wrong call by the model can't block a merge.
 
 It reviews when a PR is opened, reopened, or gets new commits (once per commit), and skips drafts.
-A review takes about 10–60 s.
+A review takes about 10–60 s, plus the CI run in repos with the coverage workflow.
 
 **How it works:**
 1. Forgejo's **system webhook** (`pull_request` events) posts to the bridge at
@@ -65,9 +65,29 @@ A review takes about 10–60 s.
    the agent over A2A.
 3. **The agent** `code-reviewer` (`agents/code-reviewer.yaml`, Claude Sonnet 5.5) answers in a
    fixed JSON schema: verdict, summary, findings with category, severity, file, line and suggestion.
-   It has **no tools and no credentials**. A PR written to manipulate it can at most change its
-   verdict, and the prompt tells it to report such attempts as security findings.
+   It can **read** the repository through the Forgejo MCP server (below) but holds no credentials.
+   A PR written to manipulate it can at most change its verdict, and the prompt tells it to report
+   such attempts as security findings.
 4. The bridge posts the review as `review-bot` (token scope `write:repository`).
+
+**Reading the repository:** `code-review/forgejo-mcp.yaml` runs
+[gitea-mcp](https://gitea.com/gitea/gitea-mcp) 1.13.0 (Forgejo serves the Gitea API) in read-only
+mode as RemoteMCPServer `forgejo`, with a second `review-bot` token scoped `read:repository`
+(Bitwarden `kagent/forgejo-mcp/GITEA_ACCESS_TOKEN`, from `make code-review-mcp-secret`). The agent
+gets six of its tools: `get_file_contents`, `get_dir_contents`, `get_repository_tree`,
+`commit_read`, `pull_request_read`, `actions_run_read`. It uses them to find tests for the changed
+code and callers it could break. Untested new logic in a repo that has tests is a **medium**
+finding, so the PR isn't approved; in a repo with no tests at all it's low. The token sees what
+`review-bot` sees: public repos, plus private ones it's added to. Sandbox tool calls leave through
+Substrate's egress gateway, which the server's NetworkPolicy admits.
+
+**Measured coverage (Python repos):** copy `code-review/templates/coverage.yml` to
+`.forgejo/workflows/coverage.yml` in the repo. On each PR it runs `pytest --cov` and
+[diff-cover](https://github.com/Bachmann1234/diff_cover), and posts which added or changed lines
+the tests don't run as one PR comment, updated on each push. When a repo has that file, the bridge
+holds the review until the comment for the head commit arrives, for up to 15 minutes
+(`COVERAGE_WAIT`), and gives the report to the agent. Only comments by `forgejo-actions`
+(`COVERAGE_AUTHORS`) count. If it never comes, the review goes ahead and says so.
 
 Limits: about 200 kB of diff and 200 kB of full files per PR (files over 60 kB are sent only as
 diff). Anything cut off is noted in the review.
