@@ -11,6 +11,7 @@ Environment:
   WEBHOOK_SECRET     the system webhook's secret (HMAC-SHA256 of the body)
   A2A_URL            the agent's A2A endpoint, e.g. http://kagent-controller.kagent.svc:8083/agents/kagent/code-reviewer
   MODEL_LABEL        shown in the review footer
+  BOT_LOGIN          the bot's username (its own PRs are skipped: Forgejo won't let it approve them)
   MAX_DIFF_BYTES     diff budget (default 200000)
   MAX_FILES_BYTES    budget for full changed files sent as context (default 200000)
   MAX_FILE_BYTES     skip context files larger than this (default 60000)
@@ -43,7 +44,7 @@ BLOCKING = {"high", "medium"}
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
 log = logging.getLogger("code-review")
 jobs: "queue.Queue[dict]" = queue.Queue(maxsize=100)
-bot_login = None
+bot_login = os.environ.get("BOT_LOGIN")
 
 
 def forgejo(method, path, body=None, raw=False):
@@ -231,10 +232,6 @@ class Handler(BaseHTTPRequestHandler):
 
 
 if __name__ == "__main__":
-    try:
-        bot_login = forgejo("GET", "/user")["login"]
-        log.info("posting reviews as %s", bot_login)
-    except Exception as e:
-        log.error("can't read the bot user (token?): %s", e)
+    log.info("posting reviews as %s", bot_login or "the token's user")
     threading.Thread(target=worker, daemon=True).start()
     ThreadingHTTPServer(("0.0.0.0", 8080), Handler).serve_forever()
