@@ -28,6 +28,12 @@ controller's certificates. They retry until those exist, so a fresh install conv
   (`talos_extensions`) and in Karpenter's template. Substrate's atelet also downloads its own
   pinned gVisor release (`SandboxConfig/gvisor-default`), so nodes need internet access to
   `storage.googleapis.com`.
+- **User namespaces on the workers.** runsc creates one for each sandbox, and Talos sets
+  `user.max_user_namespaces` to 0. Without the sysctl, every agent's golden build fails with
+  `runsc create` / `fork/exec …: no space left on device`. `../proxmox-talos` `talos.tf`
+  (`worker_userns_patch`) sets it to 11255 on the Terraform workers only. Karpenter's burst nodes
+  don't have it (their `baseConfig` is in Bitwarden), so the WorkerPool keeps off them
+  (`helm/kagent-values.yaml`).
 
 ## Models
 | ModelConfig | Model | Notes |

@@ -13,6 +13,15 @@ controller:
 substrateWorkerPool:
   create: true
   workerImage: ghcr.io/kagent-dev/substrate/ateworker-gvisor:v1.0.0
+  template:
+    # Only the Terraform workers (../proxmox-talos) allow user namespaces, which gVisor needs
+    # (user.max_user_namespaces, talos.tf worker_userns_patch). Karpenter's burst nodes still have
+    # Talos's default of 0, from the baseConfig in Bitwarden, so keep workers off them.
+    nodeAffinity:
+      requiredDuringSchedulingIgnoredDuringExecution:
+        nodeSelectorTerms:
+          - matchExpressions:
+              - {key: karpenter.sh/nodepool, operator: DoesNotExist}
 harnesses:
   enabled: true
 
