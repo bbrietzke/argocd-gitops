@@ -1,0 +1,5 @@
+# substrate-podcert 1.0.0 (oci://ghcr.io/kagent-dev/substrate/helm), release substrate-podcert in
+# podcertificate-controller-system. The chart defaults fit: it reads the CA pools from
+# podcert/external-secrets.yaml, and lets ate-system/ate-api-server request PostgreSQL client
+# certificates (unused here: the logins use passwords).
+{}

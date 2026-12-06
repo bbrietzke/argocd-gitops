@@ -1,0 +1,53 @@
+# kagent, part 3 of 3: kagent 1.0 (AI agents as Kubernetes resources) in namespace kagent, LAN only
+# at https://kagent.faultycloud.xyz. Sources: its CRDs and chart (pinned, OCI), this repo as $values,
+# and the kustomize part (namespace, ExternalSecrets, the cluster00 Database, extra ModelConfigs,
+# route). See components/kagent/README.md.
+# Needs parts 1 and 2 (apps/kagent-podcert.yaml, apps/kagent-substrate.yaml): its WorkerPool is a
+# Substrate CRD, and the retry policy keeps trying until it exists.
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: kagent
+  namespace: argocd
+  annotations:
+    argocd.argoproj.io/compare-options: ServerSideDiff=true
+spec:
+  project: default
+  sources:
+    # OCI: the repository is declared in kube-olympians argocd/helm/values.yaml.
+    - repoURL: ghcr.io/kagent-dev/kagent/helm
+      chart: kagent-crds
+      targetRevision: 1.0.1
+      helm:
+        releaseName: kagent-crds
+    - repoURL: ghcr.io/kagent-dev/kagent/helm
+      chart: kagent
+      targetRevision: 1.0.1
+      helm:
+        # The controller's ServiceAccount (kagent-controller) comes from this name, and Substrate
+        # trusts it by SPIFFE ID (helm/substrate-values.yaml).
+        releaseName: kagent
+        valueFiles:
+          - $values/components/kagent/helm/kagent-values.yaml
+    - repoURL: https://git.faultycloud.xyz/olympians/gitops.git
+      targetRevision: main
+      ref: values
+    - repoURL: https://git.faultycloud.xyz/olympians/gitops.git
+      targetRevision: main
+      path: components/kagent/kagent
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: kagent
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
+    syncOptions:
+      - ServerSideApply=true
+      - SkipDryRunOnMissingResource=true
+    retry:
+      limit: -1
+      backoff:
+        duration: 30s
+        factor: 2
+        maxDuration: 10m

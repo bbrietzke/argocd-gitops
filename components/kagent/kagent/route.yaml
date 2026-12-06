@@ -1,0 +1,17 @@
+# kagent.faultycloud.xyz on the LAN only (traefik-gateway; TLS ends at the Gateway with the wildcard
+# certificate, and HTTP is redirected there). kagent has no login of its own here: anyone on the LAN
+# can drive the agents, and their tool server is cluster-admin.
+apiVersion: gateway.networking.k8s.io/v1
+kind: HTTPRoute
+metadata:
+  name: kagent-ui
+  namespace: kagent
+spec:
+  parentRefs:
+    - {name: traefik-gateway, namespace: traefik}
+  hostnames:
+    - kagent.faultycloud.xyz
+  rules:
+    - backendRefs:
+        - name: kagent-ui
+          port: 8080

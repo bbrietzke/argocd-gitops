@@ -1,7 +1,7 @@
 # The VM template Karpenter clones, one per Proxmox host. Karpenter downloads the image into
 # `local` (the only storage with the import content type) and keeps each host's template disk
 # on that host's local-lvm. The image is the same Image Factory schematic and Talos version as
-# ../proxmox-talos (qemu-guest-agent, iscsi-tools, nfs-utils). Changing the URL drifts every
+# ../proxmox-talos (qemu-guest-agent, iscsi-tools, nfs-utils, gvisor). Changing the URL drifts every
 # Karpenter node onto the new image.
 apiVersion: karpenter.proxmox.sinextra.dev/v1alpha1
 kind: ProxmoxTemplate
@@ -9,8 +9,8 @@ metadata:
   name: talos
 spec:
   sourceImage:
-    url: https://factory.talos.dev/image/4b2a39c20ab109cc9564318dabde7361dbab88b4564d8ad8d16b0db4e4d8f35d/v1.14.7/nocloud-amd64.qcow2
-    imageName: talos-v1.14.7-4b2a39c2-nocloud-amd64.qcow2
+    url: https://factory.talos.dev/image/b86d4f95c8f1b48c04531d1ca29874ddb09c1874d564605a1542ebf003e90219/v1.14.7/nocloud-amd64.qcow2
+    imageName: talos-v1.14.7-b86d4f95-nocloud-amd64.qcow2
   storageIDs:
     - local
     - local-lvm

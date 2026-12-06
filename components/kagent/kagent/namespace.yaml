@@ -1,0 +1,20 @@
+# kagent: the controller, UI and MCP tool server, plus the Substrate WorkerPool whose gVisor worker
+# pods run the agents. Privileged, because the worker pods run the gVisor sandbox (runsc) themselves.
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: kagent
+  annotations:
+    # With the ExternalSecrets (wave -1), before kagent, which needs its Secrets.
+    argocd.argoproj.io/sync-wave: "-1"
+  labels:
+    # Chargeback: OpenCost dashboards group cost by this (see components/cost-centers/README.md).
+    cost-center: platform
+    # Lets the controller reach Substrate's API server through ate-system's NetworkPolicy. Without
+    # it the controller fails at startup with "context deadline exceeded".
+    ate.dev/api-access: "true"
+    # Lets the LAN route attach to traefik-gateway.
+    olympians/traefik-gateway: allowed
+    pod-security.kubernetes.io/enforce: privileged
+    pod-security.kubernetes.io/audit: privileged
+    pod-security.kubernetes.io/warn: privileged

@@ -24,7 +24,7 @@ Karpenter only manages nodes that have a NodeClaim. The control plane and the Te
 ## Pieces
 | Object | What |
 | --- | --- |
-| `ProxmoxTemplate/talos` | Talos v1.14.7 nocloud qcow2 from Image Factory, the same schematic as `../proxmox-talos` (`4b2a39c2…`: qemu-guest-agent, iscsi-tools, nfs-utils). The image goes to `local` (the only storage with `import` content) and the template disk to each host's `local-lvm`. Changing the URL drifts every Karpenter node onto the new image. **Bump it together with `talos_version` / the schematic in `../proxmox-talos`** |
+| `ProxmoxTemplate/talos` | Talos v1.14.7 nocloud qcow2 from Image Factory, the same schematic as `../proxmox-talos` (`b86d4f95…`: qemu-guest-agent, iscsi-tools, nfs-utils, gvisor). The image goes to `local` (the only storage with `import` content) and the template disk to each host's `local-lvm`. Changing the URL drifts every Karpenter node onto the new image. **Bump it together with `talos_version` / the schematic in `../proxmox-talos`** |
 | `ProxmoxNodeClass/talos` | Region `proxmox-home`, boot disk 32Gi on `pool-ssd`, cdrom metadata from Secrets `karpenter-talos-templates` (template, in git) and `karpenter-talos-values` (Bitwarden) |
 | `NodePool/burst` | Instance family `s1` (1 vCPU : 4 GiB, the Terraform workers' shape) with 2 or 4 vCPUs, on-demand. **Limit 16 vCPU / 64 GiB** in total. Consolidation `WhenEmptyOrUnderutilized` after 5m; nodes expire after 30 days |
 | Controller | Deployment in `kube-system`. Its affinity keeps it off Karpenter's own nodes, so it runs on the control plane or a Terraform worker |
