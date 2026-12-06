@@ -88,6 +88,7 @@ def build_prompt(pr, diff, files):
         "",
         f"Repository: {pr['base']['repo']['full_name']}",
         f"Base branch: {pr['base']['ref']}",
+        f"Pull request: #{pr['number']}, head commit {pr['head']['sha']} (read files at this ref)",
         "",
         "----- BEGIN TITLE -----", pr.get("title") or "", "----- END TITLE -----",
         "----- BEGIN DESCRIPTION -----", (pr.get("body") or "")[:5000], "----- END DESCRIPTION -----",

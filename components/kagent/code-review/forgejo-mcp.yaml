@@ -1,0 +1,104 @@
+# A read-only Forgejo MCP server for the code reviewer: gitea-mcp (Forgejo serves the Gitea API) in
+# read-only mode (write tools hidden), with review-bot's read:repository token. The agent uses it to
+# read the rest of the repository: tests for the changed code, callers, related files. The token
+# stays in this pod; the agent never sees it. It reads what review-bot can read: public repos, plus
+# any private repo review-bot is added to. See ../README.md, "Code review".
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: forgejo-mcp
+  namespace: kagent
+spec:
+  replicas: 1
+  selector:
+    matchLabels: {app.kubernetes.io/name: forgejo-mcp}
+  template:
+    metadata:
+      labels: {app.kubernetes.io/name: forgejo-mcp}
+    spec:
+      automountServiceAccountToken: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 65534
+        runAsGroup: 65534
+        seccompProfile: {type: RuntimeDefault}
+      containers:
+        - name: gitea-mcp
+          # gitea-mcp 1.13.0 (multi-arch index).
+          image: docker.gitea.com/gitea-mcp-server:1.13.0@sha256:2daf12dfa853bfc21f6f4754bca2612957c2acbc4288b03ddcce81e37f18ea18
+          command: [/app/gitea-mcp]
+          args: [-t, http, -p, "8080", -r]
+          env:
+            # In-cluster Forgejo, so it doesn't depend on LAN DNS or the Gateway.
+            - {name: GITEA_HOST, value: "http://forgejo-http.forgejo.svc:3000"}
+            - {name: GITEA_READONLY, value: "true"}
+            - name: GITEA_ACCESS_TOKEN
+              valueFrom: {secretKeyRef: {name: forgejo-mcp, key: GITEA_ACCESS_TOKEN}}
+          ports:
+            - {name: http, containerPort: 8080}
+          readinessProbe:
+            tcpSocket: {port: http}
+          resources:
+            requests: {cpu: 10m, memory: 32Mi}
+            limits: {memory: 256Mi}
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities: {drop: [ALL]}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: forgejo-mcp
+  namespace: kagent
+spec:
+  selector: {app.kubernetes.io/name: forgejo-mcp}
+  ports:
+    - {name: http, port: 8080, targetPort: http}
+---
+# Only kagent's pods (the controller's tool discovery) and Substrate's egress gateway (agents'
+# tool calls leave their sandboxes through it) reach it.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: forgejo-mcp
+  namespace: kagent
+spec:
+  podSelector:
+    matchLabels: {app.kubernetes.io/name: forgejo-mcp}
+  policyTypes: [Ingress]
+  ingress:
+    - from:
+        - podSelector: {}
+        - namespaceSelector:
+            matchLabels: {kubernetes.io/metadata.name: ate-system}
+          podSelector:
+            matchLabels: {app: atenet-egress}
+      ports:
+        - {port: 8080, protocol: TCP}
+---
+apiVersion: external-secrets.io/v1
+kind: ExternalSecret
+metadata:
+  name: forgejo-mcp
+  namespace: kagent
+spec:
+  refreshInterval: 1h
+  secretStoreRef: {kind: ClusterSecretStore, name: bitwarden}
+  target:
+    name: forgejo-mcp
+    creationPolicy: Owner
+  data:
+    - secretKey: GITEA_ACCESS_TOKEN
+      remoteRef: {key: kagent/forgejo-mcp/GITEA_ACCESS_TOKEN}
+---
+apiVersion: api.kagent.dev/v1alpha3
+kind: RemoteMCPServer
+metadata:
+  name: forgejo
+  namespace: kagent
+spec:
+  description: Read-only access to repositories on git.faultycloud.xyz (files, commits, pull requests).
+  protocol: STREAMABLE_HTTP
+  url: http://forgejo-mcp.kagent.svc.cluster.local:8080/mcp
+  timeout: 30s

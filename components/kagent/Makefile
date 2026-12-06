@@ -52,7 +52,7 @@ FORGEJO   = $(KUBECTL) -n forgejo exec deploy/forgejo -c forgejo --
 BOT       ?= review-bot
 HOOK_URL  := http://code-review.kagent.svc.cluster.local:8080/webhook
 
-.PHONY: code-review-secrets code-review-webhook
+.PHONY: code-review-secrets code-review-webhook code-review-mcp-secret
 
 code-review-secrets: ## Create the Forgejo bot user and its token, and push token + webhook secret to Bitwarden (once)
 	$(FORGEJO) forgejo admin user create --username $(BOT) --email $(BOT)@noreply.faultycloud.xyz \
@@ -77,3 +77,15 @@ code-review-webhook: ## Register Forgejo's system webhook for pull requests (onc
 	  printf 'data = "{\\"type\\":\\"forgejo\\",\\"active\\":true,\\"events\\":[\\"pull_request\\"],\\"config\\":{\\"url\\":\\"%s\\",\\"content_type\\":\\"json\\",\\"secret\\":\\"%s\\"}}"\n' "$(HOOK_URL)" "$$secret"; } \
 	| curl -sS -f -K - -H 'Content-Type: application/json' -X POST https://git.faultycloud.xyz/api/v1/admin/hooks \
 		| python3 -c 'import json,sys; h=json.load(sys.stdin); print("webhook", h["id"], h["type"], h["events"], h["config"]["url"])'
+
+# A second token for review-bot, read-only (read:repository), for the code reviewer's Forgejo MCP
+# server (code-review/forgejo-mcp.yaml).
+code-review-mcp-secret: ## Create review-bot's read-only token for the MCP server and push it to Bitwarden (once)
+	$(KUBECTL) create namespace $(BOOTSTRAP_NS) --dry-run=client -o yaml \
+		| $(KUBECTL) label --local -f - cost-center=platform -o yaml | $(KUBECTL) apply -f -
+	@token=$$($(FORGEJO) forgejo admin user generate-access-token --username $(BOT) \
+		--token-name forgejo-mcp --scopes read:repository --raw) && test -n "$$token" && \
+	$(KUBECTL) -n $(BOOTSTRAP_NS) create secret generic forgejo-mcp --from-literal=GITEA_ACCESS_TOKEN="$$token" >/dev/null
+	$(KUBECTL) apply -f bootstrap/forgejo-mcp-pushsecret.yaml
+	$(KUBECTL) -n $(BOOTSTRAP_NS) wait pushsecret --all --for=condition=Ready --timeout=120s
+	$(KUBECTL) delete namespace $(BOOTSTRAP_NS)
