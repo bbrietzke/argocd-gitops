@@ -68,7 +68,8 @@ A review takes about 10–60 s, plus the CI run in repos with the coverage workf
    It can **read** the repository through the Forgejo MCP server (below) but holds no credentials.
    A PR written to manipulate it can at most change its verdict, and the prompt tells it to report
    such attempts as security findings.
-4. The bridge posts the review as `review-bot` (token scope `write:repository`).
+4. The bridge posts the review as `review-bot` (token scopes `write:repository` for reviews,
+   `read:issue` for the coverage comments).
 
 **Reading the repository:** `code-review/forgejo-mcp.yaml` runs
 [gitea-mcp](https://gitea.com/gitea/gitea-mcp) 1.13.0 (Forgejo serves the Gitea API) in read-only
@@ -100,7 +101,9 @@ repo (or org team) with write access, or to the branch's approvals whitelist.
 `kagent/code-review/{FORGEJO_TOKEN,WEBHOOK_SECRET}` to Bitwarden. Forgejo's allowed host list was
 changed and applied (`make helm` in kube-olympians `forgejo/`). `make code-review-webhook`
 registered the system webhook (Site Administration → Webhooks → System webhooks). To turn reviews
-off, deactivate or delete that webhook.
+off, deactivate or delete that webhook. `make code-review-rotate-token` replaces the bridge's
+token (in Bitwarden too) and restarts it; then delete the old token under `review-bot`'s
+applications.
 
 **Tuning:** the review rules are the agent's `systemPrompt`. The budgets and the model label are
 environment variables in `code-review/bridge.yaml`. To use the cheaper Haiku, set the template's

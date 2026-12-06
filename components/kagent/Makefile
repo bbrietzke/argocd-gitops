@@ -52,7 +52,7 @@ FORGEJO   = $(KUBECTL) -n forgejo exec deploy/forgejo -c forgejo --
 BOT       ?= review-bot
 HOOK_URL  := http://code-review.kagent.svc.cluster.local:8080/webhook
 
-.PHONY: code-review-secrets code-review-webhook code-review-mcp-secret
+.PHONY: code-review-secrets code-review-webhook code-review-mcp-secret code-review-rotate-token
 
 code-review-secrets: ## Create the Forgejo bot user and its token, and push token + webhook secret to Bitwarden (once)
 	$(FORGEJO) forgejo admin user create --username $(BOT) --email $(BOT)@noreply.faultycloud.xyz \
@@ -60,7 +60,7 @@ code-review-secrets: ## Create the Forgejo bot user and its token, and push toke
 	$(KUBECTL) create namespace $(BOOTSTRAP_NS) --dry-run=client -o yaml \
 		| $(KUBECTL) label --local -f - cost-center=platform -o yaml | $(KUBECTL) apply -f -
 	@token=$$($(FORGEJO) forgejo admin user generate-access-token --username $(BOT) \
-		--token-name code-review --scopes write:repository --raw) && test -n "$$token" && \
+		--token-name code-review --scopes write:repository,read:issue --raw) && test -n "$$token" && \
 	$(KUBECTL) -n $(BOOTSTRAP_NS) create secret generic code-review \
 		--from-literal=FORGEJO_TOKEN="$$token" --from-literal=WEBHOOK_SECRET=$$(openssl rand -hex 32) >/dev/null
 	$(KUBECTL) apply -f bootstrap/code-review-pushsecret.yaml
@@ -89,3 +89,20 @@ code-review-mcp-secret: ## Create review-bot's read-only token for the MCP serve
 	$(KUBECTL) apply -f bootstrap/forgejo-mcp-pushsecret.yaml
 	$(KUBECTL) -n $(BOOTSTRAP_NS) wait pushsecret --all --for=condition=Ready --timeout=120s
 	$(KUBECTL) delete namespace $(BOOTSTRAP_NS)
+
+# Replaces review-bot's bridge token (Bitwarden kagent/code-review/FORGEJO_TOKEN) with a new one,
+# e.g. to change its scopes (write:repository for reviews, read:issue for the coverage comments),
+# then refreshes the bridge. The old token stays valid: delete it under review-bot's
+# Settings → Applications, or with the admin API (DELETE /users/review-bot/tokens/<name>, Sudo).
+code-review-rotate-token: ## Issue a new bridge token for review-bot and replace it in Bitwarden
+	$(KUBECTL) create namespace $(BOOTSTRAP_NS) --dry-run=client -o yaml \
+		| $(KUBECTL) label --local -f - cost-center=platform -o yaml | $(KUBECTL) apply -f -
+	@token=$$($(FORGEJO) forgejo admin user generate-access-token --username $(BOT) \
+		--token-name code-review-$$(date +%Y%m%d%H%M) --scopes write:repository,read:issue --raw) && test -n "$$token" && \
+	$(KUBECTL) -n $(BOOTSTRAP_NS) create secret generic code-review-token --from-literal=FORGEJO_TOKEN="$$token" >/dev/null
+	$(KUBECTL) apply -f bootstrap/code-review-token-pushsecret.yaml
+	$(KUBECTL) -n $(BOOTSTRAP_NS) wait pushsecret --all --for=condition=Ready --timeout=120s
+	$(KUBECTL) delete namespace $(BOOTSTRAP_NS)
+	$(KUBECTL) -n kagent annotate externalsecret code-review force-sync=$$(date +%s) --overwrite
+	sleep 15
+	$(KUBECTL) -n kagent rollout restart deploy/code-review
