@@ -1,0 +1,64 @@
+# Descheduler (https://github.com/kubernetes-sigs/descheduler), chart version pinned in
+# apps/descheduler.yaml. Evicts pods so the scheduler places them again, which rebalances the two
+# Terraform workers after drains, upgrades and replacements. See README.md.
+
+# A CronJob: one pass every 20 minutes. Each run's log is the record of what it evicted.
+kind: CronJob
+schedule: "*/20 * * * *"
+
+deschedulerPolicy:
+  # Only the Terraform workers (labeled by kube-olympians `make worker-roles`). Not the control
+  # plane, and not Karpenter's burst nodes: Karpenter consolidates those itself.
+  nodeSelector: "node-role.kubernetes.io/worker"
+  # Gentle: at most 10 evictions per node per run, so a big imbalance evens out over a few runs.
+  maxNoOfPodsToEvictPerNode: 10
+  profiles:
+    - name: rebalance
+      pluginConfig:
+        - name: DefaultEvictor
+          args:
+            # Only evict a pod if it fits on another node, so evictions don't strand pods Pending
+            # (and start burst nodes) just to move them.
+            nodeFit: true
+            # Pods annotated descheduler.alpha.kubernetes.io/prefer-no-eviction are never evicted
+            # (the default only treats the annotation as a preference).
+            noEvictionPolicy: Mandatory
+            podProtections:
+              defaultDisabled:
+                # Allow emptyDir pods: that's most of them, and emptyDir is scratch space.
+                - "PodsWithLocalStorage"
+              extraEnabled:
+                # Leave pods with PVCs alone: moving them means detaching and reattaching volumes.
+                - "PodsWithPVC"
+        # Spread replicas of one Deployment/StatefulSet across the workers.
+        - name: RemoveDuplicates
+          args:
+            namespaces:
+              exclude: [kube-system, argocd]
+        - name: RemovePodsViolatingTopologySpreadConstraint
+          args:
+            namespaces:
+              exclude: [kube-system, argocd]
+        # Compared against the workers' average rather than fixed percentages: both are usually
+        # busy, so a fixed "underutilized" bar would never match. A worker more than 5 points above
+        # the average in CPU, memory or pod count (of requests/allocatable) gives up pods; one more
+        # than 5 points below it in all three takes them.
+        - name: LowNodeUtilization
+          args:
+            useDeviationThresholds: true
+            thresholds:
+              cpu: 5
+              memory: 5
+              pods: 5
+            targetThresholds:
+              cpu: 5
+              memory: 5
+              pods: 5
+            evictableNamespaces:
+              exclude: [kube-system, argocd]
+      plugins:
+        balance:
+          enabled:
+            - RemoveDuplicates
+            - RemovePodsViolatingTopologySpreadConstraint
+            - LowNodeUtilization
