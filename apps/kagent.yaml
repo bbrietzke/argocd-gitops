@@ -29,10 +29,10 @@ spec:
         releaseName: kagent
         valueFiles:
           - $values/components/kagent/helm/kagent-values.yaml
-    - repoURL: https://git.faultycloud.xyz/olympians/gitops.git
+    - repoURL: http://forgejo-http.forgejo.svc:3000/olympians/gitops.git
       targetRevision: main
       ref: values
-    - repoURL: https://git.faultycloud.xyz/olympians/gitops.git
+    - repoURL: http://forgejo-http.forgejo.svc:3000/olympians/gitops.git
       targetRevision: main
       path: components/kagent/kagent
   destination:

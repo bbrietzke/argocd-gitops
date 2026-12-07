@@ -8,7 +8,7 @@ metadata:
 spec:
   project: default
   source:
-    repoURL: https://git.faultycloud.xyz/olympians/gitops.git
+    repoURL: http://forgejo-http.forgejo.svc:3000/olympians/gitops.git
     targetRevision: main
     path: components/brietzke-photos/overlays/olympians
   destination:

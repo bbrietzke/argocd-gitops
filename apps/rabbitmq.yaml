@@ -12,13 +12,13 @@ metadata:
 spec:
   project: default
   sources:
-    - repoURL: https://git.faultycloud.xyz/olympians/gitops.git
+    - repoURL: http://forgejo-http.forgejo.svc:3000/olympians/gitops.git
       targetRevision: main
       path: components/rabbitmq/operator
-    - repoURL: https://git.faultycloud.xyz/olympians/gitops.git
+    - repoURL: http://forgejo-http.forgejo.svc:3000/olympians/gitops.git
       targetRevision: main
       path: components/rabbitmq/topology-operator
-    - repoURL: https://git.faultycloud.xyz/olympians/gitops.git
+    - repoURL: http://forgejo-http.forgejo.svc:3000/olympians/gitops.git
       targetRevision: main
       path: components/rabbitmq/cluster
   destination:

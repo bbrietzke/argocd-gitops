@@ -19,10 +19,10 @@ spec:
         releaseName: harbor
         valueFiles:
           - $values/components/harbor/helm/values.yaml
-    - repoURL: https://git.faultycloud.xyz/olympians/gitops.git
+    - repoURL: http://forgejo-http.forgejo.svc:3000/olympians/gitops.git
       targetRevision: main
       ref: values
-    - repoURL: https://git.faultycloud.xyz/olympians/gitops.git
+    - repoURL: http://forgejo-http.forgejo.svc:3000/olympians/gitops.git
       targetRevision: main
       path: components/harbor/overlays/olympians
   destination:

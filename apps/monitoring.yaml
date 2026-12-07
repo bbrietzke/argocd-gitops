@@ -20,10 +20,10 @@ spec:
         releaseName: kube-prometheus-stack
         valueFiles:
           - $values/components/monitoring/helm/values.yaml
-    - repoURL: https://git.faultycloud.xyz/olympians/gitops.git
+    - repoURL: http://forgejo-http.forgejo.svc:3000/olympians/gitops.git
       targetRevision: main
       ref: values
-    - repoURL: https://git.faultycloud.xyz/olympians/gitops.git
+    - repoURL: http://forgejo-http.forgejo.svc:3000/olympians/gitops.git
       targetRevision: main
       path: components/monitoring/base
   destination:

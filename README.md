@@ -22,6 +22,9 @@ ceph-external, external-snapshotter, external-secrets, cert-manager, Traefik, Cl
 Forgejo can't be managed from here.
 
 ## Conventions
+- **Repo URL:** Applications read this repo at Forgejo's in-cluster address,
+  `http://forgejo-http.forgejo.svc:3000/olympians/gitops.git`, not `git.faultycloud.xyz`, so syncing
+  doesn't depend on LAN DNS or the Gateway. Use it in new Applications, including `$values` sources.
 - **Helm components** use a multi-source Application: the chart from its upstream repository,
   pinned to a version, plus `$values/components/<name>/helm/values.yaml` from this repo.
 - **Server-side apply** (`ServerSideApply=true`), as the Makefiles did, so large CRDs fit.

@@ -17,7 +17,7 @@ spec:
         releaseName: descheduler
         valueFiles:
           - $values/components/descheduler/helm/values.yaml
-    - repoURL: https://git.faultycloud.xyz/olympians/gitops.git
+    - repoURL: http://forgejo-http.forgejo.svc:3000/olympians/gitops.git
       targetRevision: main
       ref: values
   destination:
