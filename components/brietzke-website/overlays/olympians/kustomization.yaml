@@ -11,7 +11,7 @@ resources:
 images:
 - name: harbor.faultycloud.xyz/brietzke-me/website
   newName: harbor.faultycloud.xyz/brietzke-me/website
-  newTag: e8abf81eeed8
+  newTag: e4b4c8bc2bad
 
 labels:
 - pairs:
