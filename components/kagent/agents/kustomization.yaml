@@ -1,5 +1,0 @@
-# kagent Agents and their templates (namespace kagent), part of apps/kagent.yaml via ../kagent.
-apiVersion: kustomize.config.k8s.io/v1beta1
-kind: Kustomization
-resources:
-  - code-reviewer.yaml
