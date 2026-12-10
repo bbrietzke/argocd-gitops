@@ -7,5 +7,5 @@ metadata:
   name: allowed-cost-centers
   namespace: kube-system
 data:
-  brietzke: "brietzke-* apps: brietzke-me (site), mirotalk (video), pocket-id (auth)"
+  brietzke: "brietzke-* apps: brietzke-me (site), pocket-id (auth)"
   platform: "everything else: cluster infrastructure and shared services"
